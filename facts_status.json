@@ -1,148 +1,176 @@
 {
   "schema": 1,
-  "checked_at": "2026-12-19T04:58:54Z",
+  "checked_at": "2026-12-19T06:25:03Z",
   "results": {
     "te_definition": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "3b7dc16ed560aa43ca4ff1a2ba732b486e676f9e56c32ee86895e64b574f1530",
-      "checked_at": "2026-12-19T04:58:40Z"
+      "sha256": "7abcf0bb87ce1e92957d6234a7076c24703d27eaac62abf4105877eadf4a3b46",
+      "checked_at": "2026-12-19T06:24:47Z"
     },
     "chart_eligibility": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "badbe38ac6ceb38fd511e4c609a868046272a29ef1392aea05cddf8470e39d20",
-      "checked_at": "2026-12-19T04:58:41Z"
+      "sha256": "d1d6b1cb1e3a174724d9372d7574f5a39ef1266702488d53ed3a1a1254abf6d6",
+      "checked_at": "2026-12-19T06:24:47Z"
     },
     "chart_filters": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "99e21ee92b42ea32d16bb837b04aff805b704d66c757fb790a5bae49ce0b4259",
-      "checked_at": "2026-12-19T04:58:41Z"
+      "sha256": "3b20433d660f7fb225657a4211a0c5ad4591e4797e14b77ad9bfe979ce7b5340",
+      "checked_at": "2026-12-19T06:24:48Z"
     },
     "revisited_definition": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "13875b29434f00aeea450bb332658c7ab6e9da4fc6fdc0549bd4d58fdc09e688",
-      "checked_at": "2026-12-19T04:58:42Z"
+      "sha256": "7ad1d9b5ec95cb36fb3c8b300ca58bfc1a5d190ad8926a32c5f984c3da9a002b",
+      "checked_at": "2026-12-19T06:24:49Z"
     },
     "trending_definition": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "aff9b26d7ef60b40eb49c389c8027ec1105ca471cdfdd784fd093d97d871275c",
-      "checked_at": "2026-12-19T04:58:42Z"
+      "sha256": "fe9c1e3ff49cca8f87b10a90e45a319cfe72b7e97330600abe64560f2a0b8304",
+      "checked_at": "2026-12-19T06:24:50Z"
     },
     "playing_now_global": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "291bcefefe25882852b14eb4a6cc0584421760e4c5af55b9177b46b9e4302e24",
-      "checked_at": "2026-12-19T04:58:43Z"
+      "sha256": "b8db1e91a446bd0572ac575e7cd9577e93136ee8d60d6d8a472b3fed8e38ce92",
+      "checked_at": "2026-12-19T06:24:51Z"
     },
     "genre_sorts": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "da9e1e722bcc2cc4de13909c165545b8d69d4222d426311906407687da055359",
-      "checked_at": "2026-12-19T04:58:43Z"
+      "checked_at": "2026-12-19T06:24:52Z"
     },
     "genre_delay": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "da9e1e722bcc2cc4de13909c165545b8d69d4222d426311906407687da055359",
-      "checked_at": "2026-12-19T04:58:44Z"
+      "checked_at": "2026-12-19T06:24:52Z"
     },
     "devex_rate": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
-      "checked_at": "2026-12-19T04:58:44Z"
+      "checked_at": "2026-12-19T06:24:52Z"
     },
     "devex_threshold": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
-      "checked_at": "2026-12-19T04:58:45Z"
+      "checked_at": "2026-12-19T06:24:53Z"
     },
     "devex_us18": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
-      "checked_at": "2026-12-19T04:58:45Z"
+      "checked_at": "2026-12-19T06:24:54Z"
     },
     "regional_pricing": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:58:46Z"
+      "checked_at": "2026-12-19T06:24:54Z"
+    },
+    "regional_pricing_limits": {
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
+      "checked_at": "2026-12-19T06:24:55Z"
+    },
+    "creator_share_game": {
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "573f3a9923d06f2827fc7d0efb21eaef3198eb159ae0e9abb38715d6f194b2e9",
+      "checked_at": "2026-12-19T06:24:55Z"
+    },
+    "creator_rewards": {
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "fe5ac73df2b0e9d6f3ea9969c19933d7421d95e76c2c0fd6e765accc2179f7a9",
+      "checked_at": "2026-12-19T06:24:55Z"
+    },
+    "rewarded_video_ads": {
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "06b3a00a407ea98ae34dc6811c1ff30e174a1446e035702220e8cea3a6c0cb86",
+      "checked_at": "2026-12-19T06:24:56Z"
     },
     "economic_location": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:58:46Z"
+      "checked_at": "2026-12-19T06:24:57Z"
     },
     "hardcoded_price": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:58:47Z"
+      "checked_at": "2026-12-19T06:24:57Z"
     },
     "actions_schedule": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "14b093700233e0169d4a86386d9b30f1f4e9e08d99064ee428c3ab4246ddffde",
-      "checked_at": "2026-12-19T04:58:47Z"
+      "checked_at": "2026-12-19T06:24:58Z"
     },
     "jisdor_fallback": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "1096c54fb7c181386c9f830f446f8972981fa139ca31f53a8c81a6ca3b821c81",
-      "checked_at": "2026-12-19T04:58:50Z"
+      "sha256": "f1d143768eaa37ee5df3f97cd8efc8a8011ae48b189e8e59a1b1912e84864201",
+      "checked_at": "2026-12-19T06:25:00Z"
     },
     "q3_2026": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "66c98b88c847f24f0a3fa1a3c58965915a6dea65890715aa21d29550a7aba548",
-      "checked_at": "2026-12-19T04:58:52Z"
+      "checked_at": "2026-12-19T06:25:02Z"
     },
     "statroblox_rph": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "949421d2e2a9e55e05a72b7c782959d3fd7062dff76ca3046e5561ffa6045a69",
-      "checked_at": "2026-12-19T04:58:53Z",
+      "sha256": "0c07e6d85834a772d064ff4da8a2320098db7b05724c4a1ee13ad8c948d336a3",
+      "checked_at": "2026-12-19T06:25:02Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "rolearn_genre_ccu": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "ccd739b9388b48cf3054e34b8619bc063301bfc526ea706317ee79c83d919e29",
-      "checked_at": "2026-12-19T04:58:53Z",
+      "sha256": "eb2971ba1bdfa9f9ff63f59be18c9348db831843f89236e017fc641c3c74732a",
+      "checked_at": "2026-12-19T06:25:03Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "rolearn_horror": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "fd3ab0c07dc57d4859b28bfd7791a8defe3fd4f0e8c28db63f649cfc89ec6d62",
-      "checked_at": "2026-12-19T04:58:53Z",
+      "sha256": "5dbdbfc40ec42482112546a06733a14be9dbb883c73a634c204afa346fc0b71e",
+      "checked_at": "2026-12-19T06:25:03Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "dubit_sessions": {
@@ -150,7 +178,7 @@
       "http": 200,
       "missing": [],
       "sha256": "4eed6fbd52ef757eb136e729ba0e9ef2142ebf50d40fe4a956b8f20af74477f1",
-      "checked_at": "2026-12-19T04:58:54Z",
+      "checked_at": "2026-12-19T06:25:03Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     }
   }
