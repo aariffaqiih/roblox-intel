@@ -2,10 +2,14 @@
 (function () {
   'use strict';
 
-  var S = { latest: null, live: null, history: null, catalog: null, market: null, device: null,
-    page: 'keputusan', selCat: null, selComp: null, selGame: null, setId: 'seimbang' };
+  var S = { latest: null, live: null, history: null, catalog: null, charts: null, market: null, device: null,
+    page: 'keputusan', selCat: null, selComp: null, selGame: null, setId: 'seimbang',
+    gLevel: '1', gGenre: '', gCmpMode: 'markets', gScatterMode: 'age', gCatKind: 'product',
+    gRegSim: false, gTrendMode: 'hourly', gSelUid: null };
   var PROV = new Map();
   var provSeq = 0;
+  var TIPS = new Map();
+  var tipSeq = 0;
   var SEP = ' \u203a ';
 
   function $(sel, el) { return (el || document).querySelector(sel); }
@@ -135,6 +139,47 @@
     if (b) { e.preventDefault(); e.stopPropagation(); showProv(PROV.get(b.getAttribute('data-prov'))); }
   });
 
+  function tip(title, lines) {
+    var id = 't' + (++tipSeq);
+    TIPS.set(id, { title: title, lines: lines || [] });
+    return ' data-tip="' + id + '"';
+  }
+  function getTipEl() {
+    var el = $('#vg-tip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'vg-tip';
+      el.className = 'vg-tip';
+      el.hidden = true;
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target.closest('[data-tip]');
+    var box = getTipEl();
+    if (!t) { box.hidden = true; return; }
+    var d = TIPS.get(t.getAttribute('data-tip'));
+    if (!d) { box.hidden = true; return; }
+    box.innerHTML = '<b>' + esc(d.title) + '</b>' + d.lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+    box.hidden = false;
+    var x = Math.min(window.innerWidth - box.offsetWidth - 12, e.clientX + 14);
+    var y = Math.min(window.innerHeight - box.offsetHeight - 12, e.clientY + 14);
+    box.style.left = Math.max(8, x) + 'px';
+    box.style.top = Math.max(8, y) + 'px';
+  });
+  function downloadCSV(filename, headers, rows) {
+    var q = function (v) {
+      var s = v == null ? '' : String(v);
+      return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var csv = '\uFEFF' + headers.map(q).join(',') + '\n' + rows.map(function (r) { return r.map(q).join(','); }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename;
+    a.click();
+  }
+
   /* ---------- Data ---------- */
   function getJSON(path) {
     return fetch(path + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
@@ -146,6 +191,10 @@
     if (S.catalog) return Promise.resolve(S.catalog);
     return getJSON('data/catalog.json').catch(function () { return { games: {}, blueprints: {} }; }).then(function (c) { S.catalog = c; return c; });
   }
+  function ensureCharts() {
+    if (S.charts) return Promise.resolve(S.charts);
+    return getJSON('data/charts.json').catch(function () { return { hourly: { hours: [], series: {} }, diurnal: { hours: [], cat: {}, n: [] } }; }).then(function (c) { S.charts = c; return c; });
+  }
   function load(initial) {
     return getJSON('data/latest.json').then(function (latest) {
       var changed = !S.latest || latest.generated_at !== S.latest.generated_at;
@@ -156,7 +205,7 @@
         getJSON('data/live.json').catch(function () { return null; }),
         getJSON('data/history.json').catch(function () { return null; })
       ]).then(function (r) {
-        S.live = r[0]; S.history = r[1]; S.catalog = null;
+        S.live = r[0]; S.history = r[1]; S.catalog = null; S.charts = null;
         render(!initial);
         updateFresh();
       });
@@ -190,21 +239,24 @@
     fm.value = S.market; fd.value = S.device;
     if (!fm.value) { fm.value = def[0]; S.market = def[0]; }
     if (!fd.value) { fd.value = def[1]; S.device = def[1]; }
-    fm.onchange = function () { S.market = fm.value; localStorage.setItem('ri.market', S.market); S.selCat = null; render(); };
-    fd.onchange = function () { S.device = fd.value; localStorage.setItem('ri.device', S.device); S.selCat = null; render(); };
+    fm.onchange = function () { S.market = fm.value; localStorage.setItem('ri.market', S.market); S.selCat = null; S.gSelUid = null; render(); };
+    fd.onchange = function () { S.device = fd.value; localStorage.setItem('ri.device', S.device); S.selCat = null; S.gSelUid = null; render(); };
   }
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
 
   var PAGES = {
-    'keputusan': pageKeputusan, 'peta': pagePeta, 'kategori': pageKategori, 'pembanding': pagePembanding,
+    'keputusan': pageKeputusan, 'peta': pagePeta, 'grafik': pageGrafik, 'kategori': pageKategori, 'pembanding': pagePembanding,
     'minggu': pageMinggu, 'game-kita': pageGameKita, 'rencana': pageRencana, 'sumber': pageSumber
   };
-  var USES_FILTER = { 'peta': 1, 'kategori': 1, 'pembanding': 1 };
+  var USES_FILTER = { 'peta': 1, 'grafik': 1, 'kategori': 1, 'pembanding': 1 };
 
   function render(keepScroll) {
     if (!S.latest) return;
     var y = window.scrollY;
     PROV.clear();
+    TIPS.clear();
+    var tipBox = $('#vg-tip');
+    if (tipBox) tipBox.hidden = true;
     var page = (location.hash || '#keputusan').slice(1);
     if (!PAGES[page]) page = 'keputusan';
     S.page = page;
@@ -217,6 +269,8 @@
       try { html = PAGES[page](); } catch (e) { html = '<div class="card">Halaman gagal dirender: ' + esc(e.message) + '</div>'; console.error(e); }
     }
     $('#app').innerHTML = html;
+    if (page === 'grafik') afterGrafik();
+    if (page === 'kategori') afterKategori();
     if (page === 'pembanding') afterPembanding();
     if (page === 'game-kita') afterGameKita();
     if (keepScroll) window.scrollTo(0, y);
@@ -354,6 +408,462 @@
     return h;
   }
 
+  /* ---------- 2b. Grafik Fakta (100% FAKTA & HITUNGAN) ---------- */
+  function placeLabel(placed, lx, ly, minY, maxY, minW) {
+    var candidates = [0, -14, 14, -28, 28, -42, 42, -56, 56];
+    for (var s = 0; s < candidates.length; s++) {
+      var cy = ly + candidates[s];
+      if (cy < minY || cy > maxY) continue;
+      var hit = placed.some(function (q) { return Math.abs(q.y - cy) < 13 && Math.abs(q.x - lx) < (minW || 110); });
+      if (!hit) {
+        placed.push({ x: lx, y: cy });
+        return cy;
+      }
+    }
+    return null;
+  }
+
+  function renderPriceDumbbellSvg(bp, kindMode, regSim, compact) {
+    if (!bp || !bp.classes || !bp.classes.length) return '<p class="muted small">Belum ada data katalog untuk kategori ini.</p>';
+    var items = [];
+    bp.classes.forEach(function (c) {
+      if (kindMode === 'both') {
+        if (c.product) items.push({ label: c.label + ' (DP)', st: c.product, kind: 'product', c: c });
+        if (c.pass) items.push({ label: c.label + ' (GP)', st: c.pass, kind: 'pass', c: c });
+      } else {
+        var st = kindMode === 'pass' ? c.pass : c.product;
+        if (st) items.push({ label: c.label, st: st, kind: kindMode, c: c });
+      }
+    });
+    if (!items.length) return '<p class="muted small">Tidak ada item untuk jenis produk ini pada pembanding.</p>';
+    if (compact) items = items.slice(0, 10);
+    var maxP = Math.max.apply(null, items.map(function (r) { return r.st.p75 || r.st.median || 100; }).concat([500]));
+    var minP = 5;
+    var logMin = Math.log10(minP), logMax = Math.log10(Math.max(2500, maxP * 1.4));
+    var W = 680, Lpad = 166, Rpad = 132, topPad = 24, rowH = compact ? 24 : 28;
+    var H = topPad + items.length * rowH + 28;
+    var sx = function (v) {
+      var lv = Math.log10(Math.max(minP, v));
+      return Lpad + (lv - logMin) / (logMax - logMin) * (W - Lpad - Rpad);
+    };
+    var ticks = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000].filter(function (t) { return Math.log10(t) <= logMax + 0.05; });
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Rentang harga katalog Robux">';
+    ticks.forEach(function (t) {
+      var x = sx(t).toFixed(1);
+      svg += '<line x1="' + x + '" y1="' + topPad + '" x2="' + x + '" y2="' + (H - 22) + '" stroke="#e6eef0"/>';
+      svg += '<text x="' + x + '" y="' + (H - 7) + '" text-anchor="middle" font-size="10.5" fill="#5a6d79">' + nf(t) + '</text>';
+    });
+    svg += '<text x="' + (W - Rpad) + '" y="14" text-anchor="end" font-size="10.5" fill="#5a6d79">Skala logaritmik R$ (p25 – median – p75)</text>';
+    items.forEach(function (it, idx) {
+      var y = topPad + idx * rowH + rowH / 2;
+      var st = it.st, c = it.c;
+      var col = it.kind === 'pass' ? '#1d5fa8' : '#00665e';
+      var x25 = sx(st.p25), x50 = sx(st.median), x75 = sx(st.p75);
+      var exTxt = (c.examples || []).slice(0, 3).map(function (e) { return e.name + ' (' + nf(e.price) + ' R$)'; }).join('; ');
+      var tAttr = tip(it.label, [
+        'Dijual oleh ' + c.games + '/' + bp.n_games + ' game (' + st.n + ' game punya jenis ini, ' + (st.n_items || st.n) + ' SKU valid)',
+        'Median antar-game: ' + nf(st.median, 1) + ' R$ (p25 ' + nf(st.p25) + ' – p75 ' + nf(st.p75) + ', min ' + nf(st.min) + ' – maks ' + nf(st.max) + ')',
+        'Opsi Gift tersedia di ' + (c.gift_games || 0) + '/' + bp.n_games + ' game',
+        exTxt ? 'Contoh: ' + exTxt : ''
+      ].filter(Boolean));
+      svg += '<text x="' + (Lpad - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#13293a">' + esc(it.label.slice(0, 26)) + '</text>';
+      if (regSim) {
+        var rx25 = sx(st.p25 * 0.3), rx50 = sx(st.median * 0.3), rx75 = sx(st.p75 * 0.3);
+        svg += '<rect x="' + rx25.toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" width="' + Math.max(3, rx75 - rx25).toFixed(1) + '" height="8" rx="4" fill="#a3530f" fill-opacity="0.22" stroke="#a3530f" stroke-dasharray="2 2"/>';
+        svg += '<circle cx="' + rx50.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.2" fill="#a3530f"/>';
+      }
+      svg += '<rect x="' + x25.toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" width="' + Math.max(4, x75 - x25).toFixed(1) + '" height="8" rx="4" fill="' + col + '" fill-opacity="0.32"' + tAttr + '/>';
+      svg += '<circle cx="' + x50.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="' + col + '"' + tAttr + '/>';
+      var rightTxt = nf(st.median) + ' R$ (' + st.n + 'g' + (c.gift_games ? ' · 🎁' + c.gift_games : '') + ')';
+      svg += '<text x="' + (W - Rpad + 8) + '" y="' + (y + 4).toFixed(1) + '" font-size="11" fill="#5a6d79">' + esc(rightTxt) + '</text>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function renderFactBubble(k) {
+    var L = S.latest, lvl = S.gLevel || '1', cs = cats(lvl, k), minN = (L.min_n || {})[lvl] || 2;
+    var pts = Object.keys(cs).filter(function (g) {
+      return (cs[g].te_n100 || 0) >= minN && (lvl !== '2' || g.indexOf(SEP + '(tanpa sub-genre)') < 0);
+    }).map(function (g) {
+      var m = cs[g];
+      var openRate = m.te_n100 ? (m.new180_n || 0) / m.te_n100 : 0;
+      return { g: g, x: openRate, y: m.te_wshare || 0, c: m.creators || 1, hhi: m.hhi_norm, n100: m.te_n100, new180: m.new180_n || 0, rev: m.rev_n || 0, trend: m.trend_n || 0 };
+    });
+    if (!pts.length) return '<div class="card"><p class="muted">Belum ada kategori dengan ≥' + minN + ' game di pasar ini.</p></div>';
+    var maxY = Math.max.apply(null, pts.map(function (p) { return p.y; }).concat([0.1])) * 1.15;
+    var W = 680, H = 370, P = 48;
+    var sx = function (v) { return P + Math.max(0, Math.min(1, v)) * (W - 2 * P); };
+    var sy = function (v) { return H - P - Math.max(0, v) / maxY * (H - 2 * P); };
+    var medY = median(pts.map(function (p) { return p.y; })) || 0;
+    var hhiColor = function (v) { return v == null ? '#5a6d79' : (v < 0.25 ? '#0b7a3e' : (v <= 0.55 ? '#1d5fa8' : '#a54a1d')); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Permintaan nyata vs ruang game baru">';
+    svg += '<rect x="' + sx(0.25) + '" y="' + sy(maxY) + '" width="' + (sx(1) - sx(0.25)) + '" height="' + (sy(medY) - sy(maxY)) + '" fill="#e2f5ea" fill-opacity="0.55"/>';
+    svg += '<line x1="' + sx(0) + '" y1="' + sy(0) + '" x2="' + sx(1) + '" y2="' + sy(0) + '" stroke="#9aa"/><line x1="' + sx(0) + '" y1="' + sy(0) + '" x2="' + sx(0) + '" y2="' + sy(maxY) + '" stroke="#9aa"/>';
+    svg += '<line x1="' + sx(0.25) + '" y1="' + sy(0) + '" x2="' + sx(0.25) + '" y2="' + sy(maxY) + '" stroke="#bcc" stroke-dasharray="4 4"/>';
+    svg += '<line x1="' + sx(0) + '" y1="' + sy(medY) + '" x2="' + sx(1) + '" y2="' + sy(medY) + '" stroke="#bcc" stroke-dasharray="4 4"/>';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (tx) {
+      svg += '<text x="' + sx(tx).toFixed(1) + '" y="' + (H - P + 15) + '" text-anchor="middle" font-size="10.5" fill="#5a6d79">' + Math.round(tx * 100) + '%</text>';
+    });
+    [0, medY, maxY * 0.9].forEach(function (ty) {
+      svg += '<text x="' + (P - 6) + '" y="' + (sy(ty) + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#5a6d79">' + pct(ty, 0) + '</text>';
+    });
+    svg += '<text x="' + (sx(1) - 4) + '" y="' + (sy(maxY) + 14) + '" text-anchor="end" font-size="11" fill="#0b7a3e" font-weight="700">Permintaan tinggi + game baru tembus</text>';
+    svg += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11.5" fill="#5a6d79">Porsi game baru ≤180 hari di Top Earning 1–100 (% dari sampel) →</text>';
+    svg += '<text x="14" y="' + (H / 2) + '" text-anchor="middle" font-size="11.5" fill="#5a6d79" transform="rotate(-90 14 ' + (H / 2) + ')">Porsi berbobot Top Earning →</text>';
+    var placed = [];
+    pts.sort(function (a, b) { return a.y - b.y; }).forEach(function (p) {
+      var r = 5 + Math.sqrt(p.c) * 1.9;
+      var cx = sx(p.x), cy = sy(p.y);
+      var l1 = p.g.split(SEP)[0];
+      var match = !S.gGenre || l1 === S.gGenre;
+      var col = hhiColor(p.hhi);
+      var tAttr = tip(p.g, [
+        'Porsi berbobot Top Earning: ' + pct(p.y) + ' (' + nf(p.n100, 1) + ' game di Top 100)',
+        'Game baru ≤180h: ' + nf(p.new180, 1) + ' / ' + nf(p.n100, 1) + ' (' + pct(p.x) + ')',
+        'Kreator unik: ' + nf(p.c, 1) + ' · HHI dominasi: ' + pct(p.hhi),
+        'Top Revisited: ' + nf(p.rev, 1) + ' · Trending/Up&Coming: ' + nf(p.trend, 1),
+        'Klik titik untuk memfilter grafik lain ke ' + l1
+      ]);
+      svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + col + '" fill-opacity="' + (match ? 0.78 : 0.16) + '" stroke="' + (match && S.gGenre ? '#13293a' : '#fff') + '" stroke-width="' + (match && S.gGenre ? 1.8 : 1) + '" data-pick-genre="' + esc(l1) + '"' + tAttr + '/>';
+      if (match || pts.length <= 12) {
+        var lx = Math.min(W - 95, cx + r + 4);
+        var ly = placeLabel(placed, lx, Math.min(sy(0) - 6, Math.max(P + 14, cy + 4)), P + 14, sy(0) - 6, 95);
+        if (ly != null) {
+          var shortName = lvl === '2' ? (p.g.split(SEP)[1] || p.g) : p.g;
+          svg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" font-size="11" fill="#13293a" opacity="' + (match ? 1 : 0.45) + '">' + esc(shortName.slice(0, 22)) + '</text>';
+        }
+      }
+    });
+    svg += '</svg>';
+    return '<div class="card"><div class="chart-head"><div><h2>1. Permintaan nyata vs ruang game baru ' + chip('HITUNGAN', provChart(k, ['top-earning', 'top-revisited', 'top-trending'], { title: 'Porsi berbobot vs pangsa game baru', formula: 'Sumbu X = new180_n ÷ te_n100 (tanpa smoothing Laplace); sumbu Y = te_wshare; ukuran = creators; warna = hhi_norm. Tanpa bobot subjektif.' })) + '</h2><p class="small muted">Menjawab: di mana permintaan belanja tinggi yang masih ditembus game baru ≤180 hari (ukuran = jumlah kreator unik)?</p></div></div>' +
+      svg + '<div class="legend"><span><i class="swatch" style="background:#0b7a3e"></i>HHI &lt;25% (tersebar)</span><span><i class="swatch" style="background:#1d5fa8"></i>HHI 25–55% (sedang)</span><span><i class="swatch" style="background:#a54a1d"></i>HHI &gt;55% (didominasi segelintir)</span></div>' +
+      '<p class="small muted">Batas sampel: ≥' + minN + ' game di Top Earning 1–100 (survivorship bias: tidak mencatat game yang gagal masuk chart).</p></div>';
+  }
+
+  function renderMarketMatrix() {
+    var L = S.latest, dev = S.device || 'high_end_phone', k = curKey();
+    var csId = cats(1, 'id|' + dev), csAll = cats(1, 'all|' + dev), csCur = cats(1, k);
+    var genres = Object.keys(csCur).sort(function (a, b) { return (csCur[b].te_wshare || 0) - (csCur[a].te_wshare || 0); }).slice(0, 9);
+    if (S.gGenre && genres.indexOf(S.gGenre) < 0 && csCur[S.gGenre]) genres.unshift(S.gGenre);
+    var body = '';
+    if (S.gCmpMode === 'devices') {
+      var m = S.market || 'id';
+      var hi = cats(1, m + '|high_end_phone'), lo = cats(1, m + '|low_end_phone');
+      var maxW = Math.max.apply(null, genres.map(function (g) { return Math.max((hi[g] || {}).te_wshare || 0, (lo[g] || {}).te_wshare || 0); }).concat([0.1])) * 1.15;
+      var W = 680, Lpad = 175, Rpad = 75, topPad = 24, rowH = 28, H = topPad + genres.length * rowH + 26;
+      var sx = function (v) { return Lpad + (v / maxW) * (W - Lpad - Rpad); };
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Perbandingan HP standar vs HP entry-level">';
+      [0, maxW * 0.25, maxW * 0.5, maxW * 0.75, maxW].forEach(function (tx) {
+        svg += '<line x1="' + sx(tx).toFixed(1) + '" y1="' + topPad + '" x2="' + sx(tx).toFixed(1) + '" y2="' + (H - 22) + '" stroke="#e6eef0"/>';
+        svg += '<text x="' + sx(tx).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="10.5" fill="#5a6d79">' + pct(tx, 0) + '</text>';
+      });
+      genres.forEach(function (g, i) {
+        var y = topPad + i * rowH + rowH / 2;
+        var vh = (hi[g] || {}).te_wshare || 0, vl = (lo[g] || {}).te_wshare || 0;
+        var tAttr = tip(g + ' (' + mName(m) + ')', ['HP standar: ' + pct(vh) + ' (' + nf((hi[g] || {}).te_n100, 1) + ' game)', 'HP entry-level: ' + pct(vl) + ' (' + nf((lo[g] || {}).te_n100, 1) + ' game)', 'Selisih entry-level − standar: ' + nf((vl - vh) * 100, 1) + ' poin']);
+        svg += '<text x="' + (Lpad - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11.5" fill="#13293a" font-weight="' + (S.gGenre === g ? '700' : '400') + '">' + esc(g.slice(0, 24)) + '</text>';
+        svg += '<line x1="' + sx(Math.min(vh, vl)).toFixed(1) + '" y1="' + y + '" x2="' + sx(Math.max(vh, vl)).toFixed(1) + '" y2="' + y + '" stroke="#9aa" stroke-width="2.2"' + tAttr + '/>';
+        svg += '<circle cx="' + sx(vh).toFixed(1) + '" cy="' + y + '" r="5" fill="#1d5fa8"' + tAttr + '/>';
+        svg += '<circle cx="' + sx(vl).toFixed(1) + '" cy="' + y + '" r="5" fill="#a3530f"' + tAttr + '/>';
+        svg += '<text x="' + (W - Rpad + 8) + '" y="' + (y + 4) + '" font-size="11" fill="#5a6d79">' + ((vl - vh) >= 0 ? '+' : '') + nf((vl - vh) * 100, 1) + ' pp</text>';
+      });
+      svg += '</svg><div class="legend"><span><i class="swatch" style="background:#1d5fa8"></i>HP standar</span><span><i class="swatch" style="background:#a3530f"></i>HP entry-level</span></div>';
+      body = svg;
+    } else {
+      var mkts = L.markets || [];
+      body = '<div class="tablewrap"><table class="hm"><thead><tr><th>Genre</th>' + mkts.map(function (mk) { return '<th>' + esc(mk[0].toUpperCase()) + '</th>'; }).join('') + '<th>ID − Global</th></tr></thead><tbody>' +
+        genres.map(function (g) {
+          var vId = (csId[g] || {}).te_wshare || 0, vAll = (csAll[g] || {}).te_wshare || 0, gap = (vId - vAll) * 100;
+          var cells = mkts.map(function (mk) {
+            var mm = cats(1, mk[0] + '|' + dev)[g] || {};
+            var w = mm.te_wshare || 0;
+            var alpha = Math.min(0.85, w * 1.65).toFixed(2);
+            var fg = w > 0.32 ? '#fff' : '#13293a';
+            return '<td style="background:rgba(0,102,94,' + alpha + ');color:' + fg + '"' + tip(g + ' — ' + mk[1], ['Porsi berbobot: ' + pct(w), '50 besar: ' + nf(mm.te_n50, 1) + ' · 100 besar: ' + nf(mm.te_n100, 1)]) + '>' + pct(w) + '</td>';
+          }).join('');
+          var gapCol = gap >= 0 ? '#0b7a3e' : '#a54a1d';
+          return '<tr class="click' + (S.gGenre === g ? ' sel' : '') + '" data-pick-genre="' + esc(g) + '"><td>' + esc(g) + '</td>' + cells + '<td style="font-weight:700;color:' + gapCol + '">' + (gap >= 0 ? '+' : '') + nf(gap, 1) + ' pp</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return '<div class="card"><div class="chart-head"><div><h2>2. Matriks pasar ASEAN + Global & perangkat ' + chip('HITUNGAN', provChart(k, ['top-earning'], { title: 'Perbandingan lintas pasar & perangkat' })) + ' ' + factChip('chart_filters') + '</h2>' +
+      '<p class="small muted">Menjawab: apakah genre ini selera lokal Indonesia atau tren global, dan bagaimana bedanya di HP entry-level?</p></div>' +
+      '<div class="seg noprint" id="g-cmp-mode"><button data-cmpm="markets" class="' + (S.gCmpMode === 'markets' ? 'on' : '') + '">Antar Pasar (' + esc(dName(dev)) + ')</button><button data-cmpm="devices" class="' + (S.gCmpMode === 'devices' ? 'on' : '') + '">HP Standar vs Entry-level</button></div></div>' +
+      body + '<p class="small muted">Catatan: pada beberapa pasar entry-level (MY/TH/VN), jumlah item chart &lt;100 karena filter perangkat Roblox berjalan sebelum paginasi.</p></div>';
+  }
+
+  function gamePickedCard(uid, k) {
+    if (!uid || !S.latest.games[String(uid)]) return '<p class="small muted">Klik titik game pada grafik untuk melihat detail dan link Roblox.</p>';
+    var g = game(uid);
+    return '<div class="gamecard"><b>' + gameLink(uid) + '</b> <span class="small muted">' + esc(g.l2 ? g.l1 + SEP + g.l2 : g.l1) + (g.creator ? ' · ' + esc(g.creator) + ' (' + esc(g.creator_type || '') + ')' : '') + '</span>' +
+      '<div class="small" style="margin-top:4px">Peringkat ' + esc(keyName(k)) + ': <b>#' + nf((g.ranks || {})[k]) + '</b> · Global: ' + (g.ranks && g.ranks['all|' + S.device] ? '#' + nf(g.ranks['all|' + S.device]) : '&gt;200') +
+      ' · Umur: <b>' + nf(g.age_days) + ' hari</b> · CCU global: <b>' + nf(g.ccu) + '</b> · Suka: ' + pct(g.like, 1) + ' · Server: ' + nf(g.max) + '</div></div>';
+  }
+
+  function renderGameScatter(k) {
+    var L = S.latest, gs = L.games || {};
+    var dev = S.device || 'high_end_phone', allKey = 'all|' + dev;
+    var rows = Object.keys(gs).filter(function (uid) {
+      var g = gs[uid];
+      return !g.sponsored && g.ranks && g.ranks[k] && g.ranks[k] <= 100;
+    }).map(function (uid) {
+      var g = gs[uid];
+      return { uid: uid, g: g, rk: g.ranks[k], rkAll: (g.ranks || {})[allKey] || null, age: g.age_days == null ? 1 : Math.max(0.5, g.age_days) };
+    });
+    var W = 680, H = 370, P = 48;
+    var sy = function (r) { return P + (r - 1) / 99 * (H - 2 * P); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Scatter game Top Earning">';
+    var placed = [];
+    if (S.gScatterMode === 'id_vs_all') {
+      var sxAll = function (rAll) { return rAll == null ? W - P - 14 : P + (Math.min(200, rAll) - 1) / 199 * (W - 2 * P - 46); };
+      svg += '<rect x="' + (W - P - 32) + '" y="' + P + '" width="32" height="' + (H - 2 * P) + '" fill="#fdf0e1"/>';
+      svg += '<line x1="' + sxAll(1) + '" y1="' + sy(1) + '" x2="' + sxAll(100) + '" y2="' + sy(100) + '" stroke="#0b7a3e" stroke-dasharray="4 4"/>';
+      [1, 50, 100, 150, 200].forEach(function (tx) { svg += '<text x="' + sxAll(tx).toFixed(1) + '" y="' + (H - P + 15) + '" text-anchor="middle" font-size="10.5" fill="#5a6d79">#' + tx + '</text>'; });
+      svg += '<text x="' + (W - P - 16) + '" y="' + (H - P + 15) + '" text-anchor="middle" font-size="10" fill="#a3530f">&gt;200</text>';
+      svg += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11.5" fill="#5a6d79">Peringkat Global (' + esc(dName(dev)) + ') →</text>';
+    } else {
+      var maxL = Math.log10(4500);
+      var sxAge = function (a) { return P + Math.log10(a + 1) / maxL * (W - 2 * P); };
+      svg += '<rect x="' + sxAge(0) + '" y="' + P + '" width="' + (sxAge(90) - sxAge(0)).toFixed(1) + '" height="' + (H - 2 * P) + '" fill="#e2f5ea" fill-opacity="0.55"/>';
+      [90, 180].forEach(function (dMark) {
+        var xm = sxAge(dMark).toFixed(1);
+        svg += '<line x1="' + xm + '" y1="' + P + '" x2="' + xm + '" y2="' + (H - P) + '" stroke="#0b7a3e" stroke-dasharray="4 4"/>';
+        svg += '<text x="' + xm + '" y="' + (P - 6) + '" text-anchor="middle" font-size="10" fill="#0b7a3e">' + dMark + 'h</text>';
+      });
+      [[7, '7h'], [30, '30h'], [90, '90h'], [180, '180h'], [365, '1th'], [1095, '3th'], [3650, '10th']].forEach(function (tk) {
+        svg += '<text x="' + sxAge(tk[0]).toFixed(1) + '" y="' + (H - P + 15) + '" text-anchor="middle" font-size="10.5" fill="#5a6d79">' + tk[1] + '</text>';
+      });
+      svg += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11.5" fill="#5a6d79">Umur game dari tanggal dibuat (skala log hari) →</text>';
+    }
+    svg += '<line x1="' + P + '" y1="' + P + '" x2="' + P + '" y2="' + (H - P) + '" stroke="#9aa"/><line x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) + '" stroke="#9aa"/>';
+    [1, 25, 50, 75, 100].forEach(function (rk) { svg += '<text x="' + (P - 6) + '" y="' + (sy(rk) + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#5a6d79">#' + rk + '</text>'; });
+    svg += '<text x="14" y="' + (H / 2) + '" text-anchor="middle" font-size="11.5" fill="#5a6d79" transform="rotate(-90 14 ' + (H / 2) + ')">Peringkat Top Earning (#1 di atas) →</text>';
+
+    var labeled = 0;
+    rows.sort(function (a, b) { return a.rk - b.rk; }).forEach(function (row) {
+      var g = row.g, match = !S.gGenre || g.l1 === S.gGenre;
+      var cx = S.gScatterMode === 'id_vs_all' ? sxAll(row.rkAll) : sxAge(row.age);
+      var cy = sy(row.rk);
+      var r = Math.max(3.5, Math.min(11, Math.log10((g.ccu || 10) + 10) * 1.9));
+      var young = row.age <= 90;
+      var col = young ? '#0b7a3e' : (match ? '#1d5fa8' : '#b8c4cc');
+      var tAttr = tip(g.name || row.uid, [
+        (g.l2 ? g.l1 + SEP + g.l2 : g.l1) + ' · ' + (g.creator || ''),
+        'Peringkat ' + keyName(k) + ': #' + row.rk + (row.rkAll ? ' (Global #' + row.rkAll + ')' : ' (di luar 200 global)'),
+        'Umur: ' + nf(row.age, 1) + ' hari · CCU global: ' + nf(g.ccu) + ' · Suka: ' + pct(g.like, 0)
+      ]);
+      svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + col + '" fill-opacity="' + (match ? 0.8 : 0.2) + '" stroke="' + (String(S.gSelUid) === String(row.uid) ? '#13293a' : '#fff') + '" stroke-width="' + (String(S.gSelUid) === String(row.uid) ? 2.2 : 0.8) + '" data-pick-uid="' + esc(row.uid) + '"' + tAttr + '/>';
+      if (match && labeled < 6 && ((S.gScatterMode === 'age' && young && row.rk <= 35) || (S.gScatterMode === 'id_vs_all' && row.rkAll == null && row.rk <= 50))) {
+        var rightBand = S.gScatterMode === 'id_vs_all' && row.rkAll == null;
+        var lx = rightBand ? (cx - r - 5) : Math.min(W - 115, cx + r + 4);
+        var boxX = rightBand ? (lx - 105) : lx;
+        var ly = placeLabel(placed, boxX, cy + 4, P + 12, H - P - 6, 110);
+        if (ly != null) {
+          labeled++;
+          svg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '"' + (rightBand ? ' text-anchor="end"' : '') + ' font-size="10" fill="#13293a">' + esc((g.name || '').slice(0, 18)) + '</text>';
+        }
+      }
+    });
+    svg += '</svg>';
+    return '<div class="card"><div class="chart-head"><div><h2>3. Scatter fakta per game Top Earning 1–100 ' + chip('FAKTA', provChart(k, ['top-earning'], { title: 'Data resmi game Top Earning' })) + ' ' + factChip('playing_now_global') + '</h2>' +
+      '<p class="small muted">Menjawab: game baru (≤90 hari) mana yang nyata berhasil menembus Top 50, atau laku lokal tanpa tembus global?</p></div>' +
+      '<div class="seg noprint" id="g-sc-mode"><button data-scm="age" class="' + (S.gScatterMode === 'age' ? 'on' : '') + '">Umur vs Peringkat</button><button data-scm="id_vs_all" class="' + (S.gScatterMode === 'id_vs_all' ? 'on' : '') + '">Peringkat vs Global</button></div></div>' +
+      svg + '<div class="legend"><span><i class="swatch" style="background:#0b7a3e"></i>Game baru ≤90 hari</span><span><i class="swatch" style="background:#1d5fa8"></i>Game &gt;90 hari (ukuran = log CCU global)</span></div>' +
+      '<div id="g-picked">' + gamePickedCard(S.gSelUid, k) + '</div></div>';
+  }
+
+  function pageGrafik() {
+    var L = S.latest, k = curKey(), cs = cats(1, k);
+    var genres = Object.keys(cs).sort(function (a, b) { return (cs[b].te_wshare || 0) - (cs[a].te_wshare || 0); });
+    if (S.gGenre && !cs[S.gGenre]) S.gGenre = '';
+    var h = '<h1>Grafik Fakta — ' + esc(keyName(k)) + '</h1>';
+    h += '<p class="muted">Visualisasi 100% berbasis data resmi API Roblox (<b>FAKTA</b>) dan hitungan langsung (<b>HITUNGAN</b>), tanpa bobot atau rubrik subjektif tim.</p>';
+    h += '<div class="card noprint chart-bar">' +
+      '<label class="small muted">Level Grafik 1 <select id="g-lvl"><option value="1"' + (S.gLevel === '1' ? ' selected' : '') + '>Genre Utama (L1)</option><option value="2"' + (S.gLevel === '2' ? ' selected' : '') + '>Sub-genre (L2)</option></select></label>' +
+      '<label class="small muted">Sorot Genre <select id="g-genre"><option value="">Semua genre</option>' + genres.map(function (g) { return '<option value="' + esc(g) + '"' + (S.gGenre === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn ghost" id="g-csv">Ekspor CSV (Fakta)</button></div>';
+    if (S.gLevel === '2') {
+      var covMap = (L.l2_coverage || {})[k] || {};
+      var totG = 0, missG = 0;
+      Object.keys(covMap).forEach(function (g) { totG += covMap[g].total; missG += covMap[g].missing; });
+      if (missG > 0) h += '<p class="small muted">Catatan bias sub-genre: <b>' + missG + ' dari ' + totG + ' game (' + pct(missG / Math.max(1, totG)) + ')</b> di Top Earning 1–100 belum mengisi sub-genre (l2 kosong) sehingga dikeluarkan dari titik Level-2.</p>';
+    }
+    h += renderFactBubble(k);
+    h += renderMarketMatrix();
+    h += renderGameScatter(k);
+    h += '<div class="card" id="g-price-box"><p class="muted">Memuat distribusi harga katalog…</p></div>';
+    h += '<div class="card" id="g-time-box"><p class="muted">Memuat tren per jam & kurva diurnal WIB…</p></div>';
+    return h;
+  }
+
+  function drawGrafikPrice(k) {
+    var box = $('#g-price-box');
+    if (!box || S.page !== 'grafik') return;
+    ensureCatalog().then(function (cat) {
+      if (!box || S.page !== 'grafik') return;
+      var L = S.latest, D = L.decision;
+      var target = S.gGenre || (D && D.level1 && D.level1.genre) || Object.keys(cats(1, k))[0];
+      var subTarget = (!S.gGenre && D && D.level2 && k === D.key) ? D.level2.genre : null;
+      var bp = subTarget ? (((cat.blueprints || {})['2'] || {})[k] || {})[subTarget] : null;
+      var shownLabel = bp ? subTarget : target;
+      if (!bp) bp = (((cat.blueprints || {})['1'] || {})[k] || {})[target];
+      var head = '<div class="chart-head"><div><h2>4. Rentang harga nyata katalog (' + esc(shownLabel || '–') + ') ' + chip('HITUNGAN', { title: 'Distribusi harga katalog', formula: 'Median per game -> p25, median, p75 antar-game pada item valid (iklan/tes/≥50.000 R$ disaring).', lines: ['Tanggal katalog: ' + (cat.date || '–') + '.'] }) + ' ' + factChip('regional_pricing_limits') + '</h2>' +
+        '<p class="small muted">Menjawab: di rentang Robux berapa pembanding menjual tiap jenis produk, dan seberapa sering fitur Gift dipakai?</p></div>' +
+        '<div class="seg noprint" id="g-cat-kind"><button data-ck="product" class="' + (S.gCatKind === 'product' ? 'on' : '') + '">Dev. Product</button><button data-ck="pass" class="' + (S.gCatKind === 'pass' ? 'on' : '') + '">Game Pass</button><button data-ck="both" class="' + (S.gCatKind === 'both' ? 'on' : '') + '">Keduanya</button></div></div>';
+      var regBtn = '<p class="small noprint"><label><input type="checkbox" id="g-regsim"' + (S.gRegSim ? ' checked' : '') + '> Tampilkan simulasi batas bawah Regional Pricing Indonesia (−70%)</label></p>';
+      var svg = renderPriceDumbbellSvg(bp, S.gCatKind, S.gRegSim, false);
+      var foot = bp ? '<p class="small muted">Basis: ' + bp.n_games + ' game pembanding (' + (bp.filtered_dummy || 0) + ' item dummy/≥50rb R$ disaring; ' + (bp.truncated_games || 0) + ' game terpotong &gt;500 item). Harga dari API adalah harga dasar global.</p>' : '';
+      box.innerHTML = head + regBtn + svg + foot;
+      Array.prototype.forEach.call(box.querySelectorAll('#g-cat-kind button'), function (b) {
+        b.onclick = function () { S.gCatKind = b.getAttribute('data-ck'); drawGrafikPrice(k); };
+      });
+      var chk = $('#g-regsim', box);
+      if (chk) chk.onchange = function () { S.gRegSim = chk.checked; drawGrafikPrice(k); };
+    });
+  }
+
+  function renderMultiTrendSvg(labels, present, seriesMap, topGenres, fmtLabel) {
+    if (!labels || labels.length < 2) return '<p class="muted small">Belum cukup titik waktu (butuh minimal 2 snapshot).</p>';
+    var allV = [];
+    topGenres.forEach(function (g) { (seriesMap[g] || []).forEach(function (v) { if (v != null) allV.push(v); }); });
+    if (!allV.length) return '<p class="muted small">Tidak ada data seri waktu.</p>';
+    var mx = Math.max.apply(null, allV) * 1.12 || 0.5;
+    var W = 680, H = 220, P = 42, colors = ['#00665e', '#1d5fa8', '#a3530f', '#7b4bb3', '#c2185b', '#5a6d79'];
+    var sx = function (i) { return P + i / (labels.length - 1) * (W - 2 * P); };
+    var sy = function (v) { return H - P - Math.max(0, v) / mx * (H - 2 * P); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Tren porsi Top Earning">';
+    if (present) {
+      var colW = (W - 2 * P) / Math.max(1, labels.length - 1);
+      present.forEach(function (ok, i) { if (!ok) svg += '<rect x="' + (sx(i) - colW / 2).toFixed(1) + '" y="' + (P - 10) + '" width="' + colW.toFixed(1) + '" height="' + (H - 2 * P + 10) + '" fill="#f3f6f7"/>'; });
+    }
+    svg += '<line x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) + '" stroke="#9aa"/><line x1="' + P + '" y1="' + (P - 10) + '" x2="' + P + '" y2="' + (H - P) + '" stroke="#9aa"/>';
+    [0, mx * 0.5, mx].forEach(function (ty) { svg += '<text x="' + (P - 6) + '" y="' + (sy(ty) + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#5a6d79">' + pct(ty, 0) + '</text>'; });
+    topGenres.forEach(function (g, gi) {
+      var arr = seriesMap[g] || [], col = colors[gi % colors.length], d = '', pen = false;
+      var dim = S.gGenre && g !== S.gGenre;
+      arr.forEach(function (v, i) {
+        if (v == null) { pen = false; return; }
+        d += (pen ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1) + ' ';
+        pen = true;
+      });
+      svg += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (g === S.gGenre ? 2.6 : 1.7) + '" stroke-opacity="' + (dim ? 0.22 : 0.9) + '"/>';
+      arr.forEach(function (v, i) {
+        if (v == null) return;
+        svg += '<circle cx="' + sx(i).toFixed(1) + '" cy="' + sy(v).toFixed(1) + '" r="3" fill="' + col + '" fill-opacity="' + (dim ? 0.2 : 0.85) + '"' + tip(g, [fmtLabel(labels[i]), 'Porsi berbobot Top Earning: ' + pct(v)]) + '/>';
+      });
+    });
+    svg += '<text x="' + P + '" y="' + (H - 8) + '" font-size="10" fill="#5a6d79">' + esc(fmtLabel(labels[0])) + '</text>';
+    svg += '<text x="' + (W - P) + '" y="' + (H - 8) + '" text-anchor="end" font-size="10" fill="#5a6d79">' + esc(fmtLabel(labels[labels.length - 1])) + '</text></svg>';
+    svg += '<div class="legend">' + topGenres.map(function (g, gi) { return '<span><i class="swatch" style="background:' + colors[gi % colors.length] + '"></i>' + esc(g) + '</span>'; }).join('') + '</div>';
+    return svg;
+  }
+
+  function renderDiurnalSvg(diurnal) {
+    var hrs = (diurnal && diurnal.hours) || [], tot = (diurnal && diurnal.total) || {}, ns = (diurnal && diurnal.n) || [];
+    var meds = tot.median || [];
+    var vals = meds.filter(function (v) { return v != null; });
+    if (vals.length < 2) return '<p class="muted small">Belum cukup cakupan jam WIB untuk kurva diurnal.</p>';
+    var mx = Math.max.apply(null, (tot.max || []).filter(function (v) { return v != null; }).concat(vals)) * 1.12 || 1;
+    var W = 680, H = 200, P = 46;
+    var sx = function (h) { return P + h / 23 * (W - 2 * P); };
+    var sy = function (v) { return H - P - v / mx * (H - 2 * P); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Kurva diurnal CCU per jam WIB">';
+    svg += '<line x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) + '" stroke="#9aa"/><line x1="' + P + '" y1="' + (P - 8) + '" x2="' + P + '" y2="' + (H - P) + '" stroke="#9aa"/>';
+    [0, 3, 6, 9, 12, 15, 18, 21, 23].forEach(function (h) { svg += '<text x="' + sx(h).toFixed(1) + '" y="' + (H - P + 15) + '" text-anchor="middle" font-size="10" fill="#5a6d79">' + (h < 10 ? '0' : '') + h + '</text>'; });
+    svg += '<text x="' + (W / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#5a6d79">Jam WIB (00–23) →</text>';
+    svg += '<text x="' + (P - 6) + '" y="' + (P + 4) + '" text-anchor="end" font-size="10" fill="#5a6d79">' + nf(mx / 1e6, 1) + 'jt</text>';
+    var dMed = '', pen = false;
+    hrs.forEach(function (h) {
+      var v = meds[h];
+      if (v == null) { pen = false; return; }
+      var mn = (tot.min || [])[h], mxv = (tot.max || [])[h];
+      if (mn != null && mxv != null && mxv > mn) {
+        svg += '<line x1="' + sx(h).toFixed(1) + '" y1="' + sy(mn).toFixed(1) + '" x2="' + sx(h).toFixed(1) + '" y2="' + sy(mxv).toFixed(1) + '" stroke="#00665e" stroke-opacity="0.25" stroke-width="6"/>';
+      }
+      dMed += (pen ? 'L' : 'M') + sx(h).toFixed(1) + ' ' + sy(v).toFixed(1) + ' ';
+      pen = true;
+    });
+    svg += '<path d="' + dMed + '" fill="none" stroke="#00665e" stroke-width="2.2"/>';
+    hrs.forEach(function (h) {
+      var v = meds[h];
+      if (v == null) return;
+      var tAttr = tip('Jam ' + (h < 10 ? '0' : '') + h + '.00 WIB', ['Median total CCU terpantau: ' + nf(v), 'Rentang: ' + nf((tot.min || [])[h]) + ' – ' + nf((tot.max || [])[h]), 'Sampel observasi 5-menitan: n = ' + (ns[h] || 0)]);
+      svg += '<circle cx="' + sx(h).toFixed(1) + '" cy="' + sy(v).toFixed(1) + '" r="4" fill="#00665e"' + tAttr + '/>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function drawGrafikTime(k) {
+    var box = $('#g-time-box');
+    if (!box || S.page !== 'grafik') return;
+    ensureCharts().then(function (ch) {
+      if (!box || S.page !== 'grafik') return;
+      var cs = cats(1, k), topG = Object.keys(cs).sort(function (a, b) { return (cs[b].te_wshare || 0) - (cs[a].te_wshare || 0); }).slice(0, 6);
+      if (S.gGenre && topG.indexOf(S.gGenre) < 0) topG[topG.length - 1] = S.gGenre;
+      var hasDaily = S.history && S.history.dates && S.history.dates.length >= 2;
+      if (S.gTrendMode === 'daily' && !hasDaily) S.gTrendMode = 'hourly';
+      var trendSvg = '';
+      if (S.gTrendMode === 'daily' && hasDaily) {
+        var hMap = {};
+        topG.forEach(function (g) { hMap[g] = (((S.history.series || {})[k] || {})[g] || {}).te_wshare || []; });
+        trendSvg = renderMultiTrendSvg(S.history.dates, null, hMap, topG, function (d) { return d; });
+      } else {
+        var hr = ch.hourly || {}, sMap = ((hr.series || {})[k]) || {}, wMap = {};
+        topG.forEach(function (g) { wMap[g] = (sMap[g] || {}).te_wshare || []; });
+        trendSvg = renderMultiTrendSvg(hr.hours || [], hr.present, wMap, topG, fmtTime);
+      }
+      var head = '<div class="chart-head"><div><h2>5. Dinamika waktu nyata: tren porsi & kurva diurnal WIB ' + chip('HITUNGAN', provChart(k, ['top-earning'], { title: 'Seri snapshot per jam & kurva diurnal live', lines: ['Bagian atas: te_wshare lintas jam dari arsip snapshot (area abu-abu = jam terlewat, garis tidak disambung paksa).', 'Bagian bawah: median total CCU game terpantau per jam WIB dari live.json (selalu global).'] })) + '</h2>' +
+        '<p class="small muted">Menjawab: apakah dominasi kategori stabil antar jam/hari, dan pukul berapa WIB pemain global paling ramai?</p></div>' +
+        '<div class="seg noprint" id="g-tr-mode"><button data-trm="hourly" class="' + (S.gTrendMode === 'hourly' ? 'on' : '') + '">Per Jam (48j)</button>' +
+        (hasDaily ? '<button data-trm="daily" class="' + (S.gTrendMode === 'daily' ? 'on' : '') + '">Harian (Rollup)</button>' : '') + '</div></div>';
+      var diuHtml = '<h3>Kurva diurnal CCU global terpantau per jam WIB</h3>' + renderDiurnalSvg(ch.diurnal) +
+        '<p class="small muted">Sumber: games.roblox.com/v1/games (kolom playing, selalu global, bukan total seluruh Roblox). Arahkan kursor ke titik untuk jumlah sampel (n).</p>';
+      box.innerHTML = head + trendSvg + diuHtml;
+      Array.prototype.forEach.call(box.querySelectorAll('#g-tr-mode button'), function (b) {
+        b.onclick = function () { S.gTrendMode = b.getAttribute('data-trm'); drawGrafikTime(k); };
+      });
+    });
+  }
+
+  function afterGrafik() {
+    var k = curKey();
+    var lv = $('#g-lvl'), gn = $('#g-genre'), csvBtn = $('#g-csv');
+    if (lv) lv.onchange = function () { S.gLevel = lv.value; render(true); };
+    if (gn) gn.onchange = function () { S.gGenre = gn.value; render(true); };
+    if (csvBtn) csvBtn.onclick = function () {
+      var cs = cats(Number(S.gLevel), k);
+      var rows = Object.keys(cs).sort(function (a, b) { return (cs[b].te_wshare || 0) - (cs[a].te_wshare || 0); }).map(function (g) {
+        var m = cs[g];
+        return [g, m.te_wshare, m.te_n50, m.te_n100, m.new90_n, m.new180_n, m.creators, m.hhi_norm, m.eff_gap, m.rev_n, m.trend_n, m.ccu_sum];
+      });
+      downloadCSV('fakta-kategori-' + k.replace('|', '-') + '-L' + S.gLevel + '.csv',
+        ['kategori', 'te_wshare', 'te_n50', 'te_n100', 'new90_n', 'new180_n', 'creators', 'hhi_norm', 'eff_gap', 'rev_n', 'trend_n', 'ccu_sum'], rows);
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pick-genre]'), function (el) {
+      el.onclick = function () {
+        var g = el.getAttribute('data-pick-genre');
+        S.gGenre = (S.gGenre === g ? '' : g);
+        render(true);
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#g-cmp-mode button'), function (b) {
+      b.onclick = function () { S.gCmpMode = b.getAttribute('data-cmpm'); render(true); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#g-sc-mode button'), function (b) {
+      b.onclick = function () { S.gScatterMode = b.getAttribute('data-scm'); render(true); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pick-uid]'), function (c) {
+      c.onclick = function () {
+        S.gSelUid = c.getAttribute('data-pick-uid');
+        var picked = $('#g-picked');
+        if (picked) picked.innerHTML = gamePickedCard(S.gSelUid, k);
+      };
+    });
+    drawGrafikPrice(k);
+    drawGrafikTime(k);
+  }
+
   /* ---------- 3. Kategori ---------- */
   var METRIC_ROWS = [
     ['te_n50', 'Posisi di 50 besar Top Earning', function (v) { return nf(v, 1); }],
@@ -427,7 +937,8 @@
       h += '<p class="muted">Kurang dari ' + L.min_n['1'] + ' game di Top Earning 1–100, jadi tidak diberi skor.</p>';
     }
     var hist = S.history && S.history.series && S.history.series[k] && S.history.series[k][g];
-    h += '<h3>Porsi berbobot harian</h3>' + (hist ? sparkline(hist.te_wshare, 240, 40) : '<span class="muted small">Riwayat tersedia untuk pasar utama setelah data harian terkumpul.</span>');
+    var dailyVals = hist && (hist.te_wshare || []).filter(function (v) { return v != null; });
+    h += '<h3>Porsi berbobot harian / 48 jam</h3>' + (dailyVals && dailyVals.length >= 2 ? sparkline(hist.te_wshare, 240, 40) : '<div id="cat-hourly-spark"><span class="muted small">Memuat tren 48 jam…</span></div>');
     h += '<h3>Pasar lain (' + esc(dName(S.device)) + ')</h3><table class="left"><tbody>' + L.markets.map(function (mk) {
       var mm = cats(1, mk[0] + '|' + S.device)[g] || {};
       return '<tr><td>' + esc(mk[1]) + '</td><td style="text-align:right">' + pct(mm.te_wshare) + '</td><td style="text-align:right">' + nf(mm.te_n50, 1) + ' di 50 besar</td></tr>';
@@ -455,6 +966,23 @@
       if (b) b.onclick = function () { S.selComp = b.getAttribute('data-go-comp'); };
     }, 0);
     return h;
+  }
+
+  function afterKategori() {
+    var box = $('#cat-hourly-spark');
+    if (!box || !S.selCat) return;
+    var k = curKey(), g = S.selCat;
+    ensureCharts().then(function (ch) {
+      if (S.page !== 'kategori' || S.selCat !== g) return;
+      var hr = ch.hourly || {}, vals = (((hr.series || {})[k] || {})[g] || {}).te_wshare || [];
+      var nums = vals.filter(function (v) { return v != null; });
+      if (nums.length < 2) {
+        box.innerHTML = '<span class="muted small">Riwayat per jam belum cukup (butuh minimal 2 jam snapshot).</span>';
+        return;
+      }
+      var times = hr.hours || [];
+      box.innerHTML = sparkline(vals, 260, 42) + '<div class="small muted">Tren per jam (' + nums.length + ' jam: ' + esc(fmtTime(times[0])) + ' s/d ' + esc(fmtTime(times[times.length - 1])) + ') karena riwayat harian &lt;2 hari.</div>';
+    });
   }
 
   function gameTable(uids, k) {
@@ -520,6 +1048,7 @@
         if (bp.filtered_dummy) metaNotes.push(nf(bp.filtered_dummy) + ' item dummy/iklan/tes atau ≥50.000 R$ disaring.');
         if (bp.truncated_games) metaNotes.push(nf(bp.truncated_games) + ' dari ' + bp.n_games + ' pembanding katalognya terpotong (>500 item di API).');
         h += '<p class="small">' + bp.n_games + ' game pembanding punya katalog. Median ' + nf(bp.median_pass_count, 1) + ' game pass dan ' + nf(bp.median_product_count, 1) + ' developer product valid per game. <span class="muted">' + esc(metaNotes.join(' ')) + '</span></p>';
+        h += '<div class="card">' + renderPriceDumbbellSvg(bp, 'product', false, true) + '</div>';
         h += '<div class="tablewrap"><table><thead><tr><th>Kelas produk ' + estChip('Kelas produk', ['Ditentukan dari kata kunci nama produk setelah memisahkan atribut gift. Aturan ada di robloxintel/classify.py.']) + '</th><th>Dijual oleh</th><th>Fitur Gift</th><th>Game pass: median (p25–p75)</th><th>Dev. product: median (p25–p75)</th><th>Contoh</th></tr></thead><tbody>' +
           bp.classes.map(function (c) {
             var ps = c.pass ? nf(c.pass.median) + ' R$ (' + nf(c.pass.p25) + '–' + nf(c.pass.p75) + ', ' + c.pass.n + ' game)' : '–';

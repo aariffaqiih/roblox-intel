@@ -192,8 +192,14 @@ class PipelineTest(unittest.TestCase):
 
             latest = site_build.build(data, state, site, "owner/repo", now=now)
             self.assertEqual(latest["status"], "ok")
-            for name in ("latest.json", "live.json", "history.json", "catalog.json", "health.json", "summary.json"):
+            for name in ("latest.json", "live.json", "history.json", "catalog.json", "charts.json", "health.json", "summary.json"):
                 self.assertTrue((site / "data" / name).exists(), name)
+            charts = read_json(site / "data" / "charts.json")
+            self.assertEqual(len(charts["hourly"]["hours"]), 30)
+            self.assertFalse(charts["hourly"]["present"][5])
+            self.assertIsNone(charts["hourly"]["series"]["id|high_end_phone"]["Simulation"]["te_wshare"][5])
+            self.assertIsNotNone(charts["hourly"]["series"]["id|high_end_phone"]["Simulation"]["te_wshare"][0])
+            self.assertEqual(len(charts["diurnal"]["hours"]), 24)
             self.assertTrue((site / "index.html").exists())
             d = latest["decision"]
             self.assertIsNotNone(d)
@@ -216,6 +222,21 @@ class PipelineTest(unittest.TestCase):
             latest = site_build.build(Path(tmp) / "data", Path(tmp) / "state", Path(tmp) / "site", "owner/repo")
             self.assertEqual(latest["status"], "menunggu_data")
             self.assertTrue((Path(tmp) / "site" / "data" / "latest.json").exists())
+            self.assertTrue((Path(tmp) / "site" / "data" / "charts.json").exists())
+
+    def test_charts_diurnal_buckets_wib_hours(self):
+        # T0 = 17:07 UTC = 00:07 WIB (hour 0), +30m = still hour 0, +1h = hour 1
+        live = {
+            "t": [iso(T0), iso(T0 + timedelta(minutes=30)), iso(T0 + timedelta(hours=1))],
+            "cat": {"Simulation": [1000, 1400, 2000], "Survival": [500, 500, 600]},
+        }
+        ch = site_build._charts_data([], live, [])
+        self.assertEqual(ch["diurnal"]["n"][0], 2)
+        self.assertEqual(ch["diurnal"]["n"][1], 1)
+        self.assertEqual(ch["diurnal"]["total"]["median"][0], 1700)
+        self.assertEqual(ch["diurnal"]["total"]["min"][0], 1500)
+        self.assertEqual(ch["diurnal"]["total"]["max"][0], 1900)
+        self.assertEqual(ch["diurnal"]["cat"]["Simulation"][0], 1200)
 
 
 if __name__ == "__main__":

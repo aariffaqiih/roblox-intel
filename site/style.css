@@ -70,5 +70,16 @@ svg text{font-family:inherit}
 .gate .ok{color:var(--f);font-weight:700}.gate .no{color:var(--warn);font-weight:700}
 details summary{cursor:pointer;color:var(--a);font-weight:600}
 .pill{display:inline-block;background:var(--a2);color:var(--a);border-radius:999px;padding:1px 8px;font-size:12px;margin:2px 2px 2px 0}
+.chart-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.chart-head h2{margin:0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%}
+.vg-tip{position:fixed;z-index:20;pointer-events:none;background:#10313f;color:#fff;padding:7px 10px;border-radius:8px;font-size:12.5px;line-height:1.4;max-width:290px;box-shadow:0 6px 18px #0004}
+.vg-tip b{color:#9ae7cf;display:block;margin-bottom:2px}
+svg [data-tip]{cursor:pointer}
+.gamecard{border-left:4px solid var(--a);background:#f8fbfb;border-radius:8px;padding:10px 12px;margin-top:10px;border:1px solid var(--line);border-left-width:4px}
+.hm td,.hm th{font-size:12.5px;padding:5px 7px;white-space:nowrap}
 @media (max-width:720px){.grid2{grid-template-columns:1fr}h1{font-size:21px}.hero .big{font-size:22px}th,td{padding:6px}}
 @media print{.top,.foot,.noprint,#stale{display:none!important}body{background:#fff}main{max-width:none;padding:0}.card,.hero{break-inside:avoid}.hero{background:#fff;color:#000;border:1px solid #999}.hero .big{color:#000}.hero .kpi{background:#fff}.hero .kpi b,.hero .kpi span,.hero .sub{color:#000}}

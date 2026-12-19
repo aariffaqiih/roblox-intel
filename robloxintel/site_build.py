@@ -1,15 +1,17 @@
 """Membangun folder situs (GitHub Pages): salin file statis + tulis JSON data."""
 
 import shutil
+from datetime import timedelta
 from pathlib import Path
+from statistics import median
 
 from . import analysis, metrics, scoring, store
 from .classify import CLASS_LABELS
 from .config import (
     CONTEXT_GLOBAL_SORTS, CONTEXT_MARKETS, CONTEXT_SORTS, DATA_SIZE_WARN, DEFAULT_KEY, DEVICES, FACTS_DIR,
-    GLOBAL_SORT_KEY, HISTORY_DAYS_SITE, LIVE_SITE_GAMES, MARKETS, SITE_SRC, SORT_LABELS, all_keys,
+    GLOBAL_SORT_KEY, HISTORY_DAYS_SITE, LIVE_SITE_GAMES, MARKETS, SITE_SRC, SORT_LABELS, WIB, all_keys,
 )
-from .util import days_between, iso, parse_iso, read_json, utcnow, write_json
+from .util import days_between, iso, parse_iso, read_json, read_json_gz, utcnow, write_json
 
 SCORE_FORMULAS = {
     "opp": "Skor Peluang (0–100) = Σ(bobot × komponen ternormalisasi) ÷ Σ bobot × 100. Efisiensi memakai selisih peringkat pasar global (all); dominasi memakai 1 − HHI_norm; normalisasi Level-2 mengecualikan (tanpa sub-genre). Bobot dipilih analis (BUKAN FAKTA).",
@@ -179,6 +181,89 @@ def _live_for_site(live, games):
     }
 
 
+def _charts_data(hourly_paths, live, keys):
+    """Bangun data grafik faktual: seri per jam (48 jam terakhir) & kurva diurnal WIB (0..23)."""
+    by_hour = {}
+    for p in hourly_paths[-48:]:
+        h_dt = store.hour_from_path(p)
+        by_hour[h_dt] = p
+    if by_hour:
+        max_dt = max(by_hour)
+        min_dt = max(min(by_hour), max_dt - timedelta(hours=47))
+        grid = []
+        cur = min_dt
+        while cur <= max_dt:
+            grid.append(cur)
+            cur += timedelta(hours=1)
+        snaps = [read_json_gz(by_hour[h]) if h in by_hour else None for h in grid]
+    else:
+        grid, snaps = [], []
+
+    hourly_series = {}
+    computed = [({k: metrics.compute(s, k, 1)["genres"] for k in keys} if s else None) for s in snaps]
+    for key in keys:
+        genres = set()
+        for c in computed:
+            if c:
+                genres.update((c.get(key) or {}).keys())
+        g_series = {}
+        for g in sorted(genres):
+            ws, n100 = [], []
+            for c in computed:
+                if c is None:
+                    ws.append(None)
+                    n100.append(None)
+                else:
+                    m = (c.get(key) or {}).get(g) or {}
+                    ws.append(m.get("te_wshare", 0.0))
+                    n100.append(m.get("te_n100", 0))
+            g_series[g] = {"te_wshare": ws, "te_n100": n100}
+        hourly_series[key] = g_series
+
+    diurnal = {"hours": list(range(24)), "n": [0] * 24, "total": {"median": [None] * 24, "min": [None] * 24, "max": [None] * 24}, "cat": {}}
+    if live and live.get("t"):
+        t_list = live.get("t") or []
+        cat_map = live.get("cat") or {}
+        last_cat = {g: next((x for x in reversed(v) if x is not None), 0) for g, v in cat_map.items()}
+        top_cats = sorted(last_cat, key=lambda g: -last_cat[g])[:8]
+        tot_buckets = [[] for _ in range(24)]
+        cat_buckets = {g: [[] for _ in range(24)] for g in top_cats}
+        for i, ts in enumerate(t_list):
+            dt = parse_iso(ts)
+            if dt is None:
+                continue
+            wh = dt.astimezone(WIB).hour
+            row_sum = 0
+            any_val = False
+            for g, arr in cat_map.items():
+                v = arr[i] if i < len(arr) else None
+                if v is not None:
+                    row_sum += v
+                    any_val = True
+                    if g in cat_buckets:
+                        cat_buckets[g][wh].append(v)
+            if any_val:
+                tot_buckets[wh].append(row_sum)
+        diurnal["n"] = [len(b) for b in tot_buckets]
+        for wh, b in enumerate(tot_buckets):
+            if b:
+                diurnal["total"]["median"][wh] = round(median(b))
+                diurnal["total"]["min"][wh] = round(min(b))
+                diurnal["total"]["max"][wh] = round(max(b))
+        for g, buckets in cat_buckets.items():
+            diurnal["cat"][g] = [round(median(b)) if b else None for b in buckets]
+
+    return {
+        "schema": 1,
+        "hourly": {
+            "hours": [iso(h) for h in grid],
+            "present": [s is not None for s in snaps],
+            "series": hourly_series,
+        },
+        "diurnal": diurnal,
+    }
+
+
 def _facts(status):
     official = read_json(Path(FACTS_DIR) / "official.json", {"facts": []})
     estimates = read_json(Path(FACTS_DIR) / "estimates.json", {"estimates": []})
@@ -256,6 +341,7 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         write_json(out / "live.json", _live_for_site(None, {}), compact=True)
         write_json(out / "history.json", {"dates": [], "series": {}}, compact=True)
         write_json(out / "catalog.json", {"games": {}, "blueprints": {}}, compact=True)
+        write_json(out / "charts.json", _charts_data([], None, []), compact=True)
         return base
 
     rollup_dates = store.list_rollups(data_dir)[-HISTORY_DAYS_SITE:]
@@ -263,7 +349,8 @@ def build(data_dir, state_dir, site_out, repo, now=None):
     catalogs = store.latest_catalogs(data_dir, 2)
     rubric = read_json(Path(FACTS_DIR) / "team_fit.json")
     concepts = read_json(Path(FACTS_DIR) / "concepts.json")
-    hour_set = {store.hour_from_path(p).strftime("%Y-%m-%dT%H") for p in store.list_hourly_files(data_dir)}
+    hourly_paths = store.list_hourly_files(data_dir)
+    hour_set = {store.hour_from_path(p).strftime("%Y-%m-%dT%H") for p in hourly_paths}
     first_hour = parse_iso(index["first_hour"] + ":00:00Z") if index.get("first_hour") else None
     today_hours = analysis.wib_today_hours(hour_set, now, first_hour)
 
@@ -329,4 +416,5 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         "price_changes": result["price_changes"],
     }, compact=True)
     write_json(out / "live.json", _live_for_site(live, games), compact=True)
+    write_json(out / "charts.json", _charts_data(hourly_paths, live, all_keys()), compact=True)
     return latest
