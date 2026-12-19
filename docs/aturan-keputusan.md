@@ -1,0 +1,75 @@
+# Aturan keputusan (dikunci 19 Desember 2026)
+
+Dokumen ini ditulis **sebelum** data pertama dianalisis. Tujuannya mencegah aturan diubah setelah melihat hasil. Setiap perubahan wajib dicatat di bagian Log perubahan, lengkap dengan tanggal dan alasan.
+
+Semua angka di dokumen ini adalah pilihan analis (label **BUKAN FAKTA**). Kode yang menjalankannya ada di `robloxintel/scoring.py` dan `robloxintel/analysis.py`.
+
+## 1. Unit analisis
+
+- Kategori = genre resmi Roblox (`genre_l1`), dengan rincian sub-genre (`genre_l2`). Sumber taksonomi: [Creator Hub — Genres](https://create.roblox.com/docs/production/publishing/experience-genres).
+- Pasar utama untuk keputusan: **Indonesia, HP standar** (`country=id`, `device=high_end_phone`). Pasar lain (Filipina, Malaysia, Thailand, Vietnam, global; HP entry-level) dipakai sebagai pembanding.
+- Sinyal belanja = urutan chart **Top Earning** resmi (urutan menurut total Robux yang dibelanjakan dalam 7 hari terakhir). Roblox tidak menerbitkan nominalnya.
+
+## 2. Syarat sampel
+
+Kategori hanya diperingkat bila punya minimal **3 game** (genre) atau **2 game** (sub-genre) di Top Earning 1–100 pasar yang dinilai.
+
+## 3. Skor
+
+| Komponen | Sumber | Arah |
+|---|---|---|
+| uang | Porsi berbobot posisi Top Earning 1–100 (bobot 1 ÷ log2(r+1)) | makin besar makin baik |
+| efisiensi | Median (peringkat pemain − peringkat Top Earning) | makin besar makin baik |
+| terbuka | (game ≤180 hari + 1) ÷ (game di Top Earning 1–100 + 2) | makin besar makin baik |
+| tidak_dominan | 1 − bobot 3 game teratas ÷ bobot kategori | makin besar makin baik |
+| retensi | Porsi kategori di Top Revisited | makin besar makin baik |
+| momentum | Sebelum 14 hari data: porsi Top Trending + Up-and-Coming. Setelahnya: porsi berbobot 7 hari terakhir − 7 hari sebelumnya | makin besar makin baik |
+| lokal | log(1 + min(3, porsi pasar ÷ porsi global)) ÷ log(4) | makin besar makin baik |
+
+Setiap komponen dinormalisasi min–maks di antara kategori yang memenuhi syarat sampel.
+
+**Set bobot** (jumlah 100):
+
+| Set | uang | efisiensi | terbuka | tidak_dominan | retensi | momentum | lokal |
+|---|---|---|---|---|---|---|---|
+| Seimbang (bawaan) | 25 | 10 | 20 | 15 | 10 | 10 | 10 |
+| Fokus uang | 40 | 20 | 10 | 10 | 10 | 5 | 5 |
+| Fokus pemula | 15 | 5 | 30 | 25 | 10 | 10 | 5 |
+
+- Skor Peluang = Σ(bobot × komponen) ÷ Σ bobot × 100.
+- Kecocokan Tim = rubrik `facts/team_fit.json` (5 kriteria, nilai 1–5, bobot 25/20/20/15/20), diubah ke 0–100.
+- Skor Gabungan = √(Skor Peluang × Kecocokan Tim).
+
+## 4. Dasar evaluasi
+
+- Kurang dari 3 hari data harian: snapshot per jam terbaru.
+- 3 hari atau lebih: rata-rata 7 hari data harian terakhir (tanggal WIB).
+
+## 5. Gerbang keyakinan
+
+| Gerbang | Ambang | Wajib? |
+|---|---|---|
+| Kelengkapan | ≥95% snapshot per jam dalam 14 hari terakhir (termasuk hari berjalan) | wajib |
+| Siklus mingguan | ≥2 minggu penuh Senin–Minggu WIB | wajib |
+| Selisih nyata | Rentang 95% selisih Skor Gabungan #1 − #2, block bootstrap per hari (500 resample, 7–14 hari terakhir), tidak menyentuh 0 | wajib |
+| Sensitivitas bobot | Pilihan #1 tetap #1 di ≥2 dari 3 set bobot | wajib |
+| Stabilitas | Kendall tau antar dua minggu penuh terakhir ≥0,70 **dan** pilihan #1 di 3 besar pada ≥3 dari 4 minggu terakhir | tidak wajib |
+| Efek musim | Tidak ada hari evaluasi di dalam kalender musim | tidak wajib |
+
+- **Rendah**: ada gerbang wajib yang gagal.
+- **Sedang**: semua gerbang wajib lolos, tetapi stabilitas atau efek musim gagal.
+- **Tinggi**: semua lolos.
+
+Kalender musim (perkiraan, BUKAN FAKTA): 15 Des–10 Jan (Natal, Tahun Baru, libur semester) dan 20 Jun–15 Jul (libur kenaikan kelas). Sesuaikan bila kalender pendidikan resmi berbeda, lalu catat di log.
+
+## 6. Yang tidak boleh dilakukan
+
+- Mengubah bobot, ambang, atau rubrik karena tidak suka hasilnya.
+- Menyebut kategori "menang" bila gerbang selisih nyata gagal. Tulis "seri".
+- Menyajikan estimasi pihak ketiga sebagai fakta.
+
+## Log perubahan
+
+| Tanggal | Perubahan | Alasan |
+|---|---|---|
+| 2026-12-19 | Versi pertama dikunci | – |

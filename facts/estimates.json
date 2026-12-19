@@ -1,0 +1,54 @@
+{
+  "label": "BUKAN FAKTA",
+  "note": "Estimasi pihak ketiga. Metode mereka tidak bisa diaudit dari luar. Ditampilkan sebagai pembanding, tidak dipakai dalam skor. Angka disalin dari laporan 18 Des 2026 dan belum dicek ulang di sesi 19 Des 2026; buka tautannya untuk angka terbaru.",
+  "estimates": [
+    {
+      "id": "statroblox_rph",
+      "title": "Estimasi Robux kreator per jam pemain, per jenis game",
+      "source": "Statroblox",
+      "url": "https://statroblox.com/guides/most-profitable-roblox-game-types",
+      "accessed": "2026-12-18",
+      "why_not_fact": "Model pihak ketiga dari game di Top Earning. Roblox tidak menerbitkan pendapatan per game.",
+      "rows": [
+        ["Koleksi & tukar pet", 6.8], ["RPG & anime", 6.0], ["Shooter, tarung & olahraga", 5.7],
+        ["Tower defense & strategi", 4.0], ["Tycoon & simulasi sandbox", 4.0], ["Roleplay & simulasi hidup", 3.5],
+        ["Simulator & idle", 3.4], ["Horor, cerita & survival", 2.2]
+      ],
+      "unit": "R$ kreator per jam pemain"
+    },
+    {
+      "id": "rolearn_genre_ccu",
+      "title": "Rata-rata pemain serentak per genre, November 2026",
+      "source": "ROLearn",
+      "url": "https://rolearn.dev/insights/unsaturated-roblox-game-genres-2026/",
+      "accessed": "2026-12-18",
+      "why_not_fact": "Agregasi pihak ketiga atas game dengan rata-rata ≥50 CCU. Cakupan sampel ditentukan ROLearn.",
+      "rows": [
+        ["Simulation", 6211], ["Survival", 2003], ["Roleplay & Avatar Sim", 1369], ["Action", 1179], ["RPG", 664],
+        ["Obby & Platformer", 660], ["Shooter", 563], ["Sports & Racing", 512], ["Party & Casual", 493],
+        ["Strategy", 463], ["Adventure", 295], ["Entertainment", 136], ["Puzzle", 89], ["Social", 81]
+      ],
+      "unit": "ribu CCU"
+    },
+    {
+      "id": "rolearn_horror",
+      "title": "CCU game horor, November 2026",
+      "source": "ROLearn",
+      "url": "https://rolearn.dev/trend-reports/roblox-horror-genre-market-report-2026/",
+      "accessed": "2026-12-18",
+      "why_not_fact": "Klasifikasi horor berdasarkan kata kunci Inggris dan pilihan ROLearn.",
+      "rows": [["Total horor", 872446], ["Bagian Survival", 728778], ["Bagian Adventure", 48548]],
+      "unit": "CCU"
+    },
+    {
+      "id": "dubit_sessions",
+      "title": "Pangsa sesi bermain per genre, 24 Agustus–20 September 2026",
+      "source": "Dubit",
+      "url": "https://dubit.io/library/which-roblox-genres-get-the-most-plays",
+      "accessed": "2026-12-18",
+      "why_not_fact": "Sebagian data dimodelkan oleh Dubit.",
+      "rows": [["Simulation", 36.7], ["Survival", 14.6], ["Obby", 8.5], ["Roleplay", 8.4], ["Action", 8.2]],
+      "unit": "% sesi"
+    }
+  ]
+}

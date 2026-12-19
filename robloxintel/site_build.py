@@ -1,0 +1,237 @@
+"""Membangun folder situs (GitHub Pages): salin file statis + tulis JSON data."""
+
+import shutil
+from pathlib import Path
+
+from . import analysis, metrics, scoring, store
+from .classify import CLASS_LABELS
+from .config import (
+    DATA_SIZE_WARN, DEFAULT_KEY, DEVICES, FACTS_DIR, GLOBAL_SORT_KEY, HISTORY_DAYS_SITE, LIVE_SITE_GAMES, MARKETS,
+    SITE_SRC, SORT_LABELS, all_keys,
+)
+from .util import days_between, iso, parse_iso, read_json, utcnow, write_json
+
+SCORE_FORMULAS = {
+    "opp": "Skor Peluang (0–100) = Σ(bobot × komponen ternormalisasi) ÷ Σ bobot × 100. Setiap komponen dinormalisasi min–maks di antara kategori yang memenuhi syarat sampel. Bobot dipilih analis (BUKAN FAKTA).",
+    "fit": "Kecocokan Tim (0–100) dari rubrik tertulis: rata-rata berbobot 5 kriteria bernilai 1–5, lalu (nilai − 1) ÷ 4 × 100. Rubrik adalah penilaian analis (BUKAN FAKTA).",
+    "combined": "Skor Gabungan = √(Skor Peluang × Kecocokan Tim). Rata-rata geometrik: kategori yang lemah di salah satu sisi ikut turun.",
+    "lokal": "Selera lokal = log(1 + min(3, porsi berbobot pasar ÷ porsi berbobot global)) ÷ log(4).",
+    "momentum": "Sebelum ada 14 hari data: porsi Top Trending + Up-and-Coming. Setelahnya: porsi berbobot 7 hari terakhir − 7 hari sebelumnya.",
+}
+
+
+def _game_table(snap, now):
+    games = snap.get("games") or {}
+    ranks = {}
+    ccu = {}
+    for key in all_keys():
+        for uid, r in metrics.te_ranks(snap, key, 200).items():
+            ranks.setdefault(str(uid), {})[key] = r
+    votes = {}
+    for chart in (snap.get("charts") or {}).values():
+        for uid, c, up, down in chart.get("items") or []:
+            ccu[str(uid)] = c
+            if up is not None:
+                votes[str(uid)] = (up, down)
+    out = {}
+    for uid, g in games.items():
+        up, down = votes.get(uid, (None, None))
+        out[uid] = {
+            "name": (g.get("name") or "").strip(),
+            "place": g.get("place"),
+            "creator": g.get("creator"),
+            "creator_type": g.get("creator_type"),
+            "verified": g.get("verified"),
+            "l1": g.get("l1") or "",
+            "l2": g.get("l2") or "",
+            "max": g.get("max"),
+            "created": g.get("created"),
+            "updated": g.get("updated"),
+            "age_days": round(days_between(now, parse_iso(g.get("created"))) or 0, 1) if g.get("created") else None,
+            "upd_days": round(days_between(now, parse_iso(g.get("updated"))) or 0, 1) if g.get("updated") else None,
+            "visits": g.get("visits"),
+            "fav": g.get("fav"),
+            "ccu": ccu.get(uid),
+            "like": round(up / (up + down), 4) if up is not None and down is not None and (up + down) else None,
+            "ranks": ranks.get(uid, {}),
+        }
+    return out
+
+
+def _sources(snap):
+    out = {}
+    for key, chart in (snap.get("charts") or {}).items():
+        out[key] = {
+            "urls": chart.get("urls"),
+            "fetched_at": chart.get("fetched_at"),
+            "sha256": chart.get("sha256"),
+            "info": chart.get("info"),
+            "applied": chart.get("applied"),
+            "n": len(chart.get("items") or []),
+            "duplicates": chart.get("duplicates", 0),
+        }
+    return out
+
+
+def _quality(snap, index, rollups, today_hours, now, data_dir, health):
+    charts = snap.get("charts") or {}
+    expected = snap.get("expected_charts") or len(charts)
+    chart_ids = {item[0] for c in charts.values() for item in c.get("items") or []}
+    missing_detail = sum(1 for uid in chart_ids if (snap["games"].get(str(uid)) or {}).get("missing_detail"))
+    window = [r for r in rollups if r][-14:]
+    got = sum(r.get("hours") or 0 for r in window) + today_hours[0]
+    exp = sum(r.get("expected") or 0 for r in window) + today_hours[1]
+    size = store.dir_size(data_dir)
+    last_hourly = parse_iso((index.get("last_hourly") or "") + ":00:00Z") if index.get("last_hourly") else None
+    last_live = parse_iso(index.get("last_live")) if index.get("last_live") else None
+    return {
+        "completeness": {"got": got, "expected": exp, "ratio": round(got / exp, 4) if exp else None, "target": 0.95},
+        "charts": {"ok": len(charts), "expected": expected},
+        "details": {"games": len(chart_ids), "missing_detail": missing_detail},
+        "duplicates": sum(c.get("duplicates", 0) for c in charts.values()),
+        "errors": (snap.get("errors") or [])[:10],
+        "run_errors": (health or {}).get("errors", [])[:10],
+        "lag_hourly_min": round(days_between(now, last_hourly) * 1440, 1) if last_hourly else None,
+        "lag_live_min": round(days_between(now, last_live) * 1440, 1) if last_live else None,
+        "data_bytes": size,
+        "data_warn_bytes": DATA_SIZE_WARN,
+        "http": (health or {}).get("http"),
+    }
+
+
+def _history(rollups, keys):
+    dates = [r["date"] for r in rollups if r]
+    out = {"dates": dates, "hours": [r.get("hours") for r in rollups if r],
+           "expected": [r.get("expected") for r in rollups if r], "series": {}}
+    for key in keys:
+        genres = set()
+        for r in rollups:
+            if r and r.get("hours"):
+                genres.update((((r.get("metrics") or {}).get("1") or {}).get(key) or {}).keys())
+        series = {}
+        for g in genres:
+            ws, n50 = [], []
+            for r in rollups:
+                m = ((((r or {}).get("metrics") or {}).get("1") or {}).get(key) or {}).get(g) if r and r.get("hours") else None
+                ws.append(None if not (r and r.get("hours")) else (m or {}).get("te_wshare", 0))
+                n50.append(None if not (r and r.get("hours")) else (m or {}).get("te_n50", 0))
+            series[g] = {"te_wshare": ws, "te_n50": n50}
+        out["series"][key] = series
+    return out
+
+
+def _live_for_site(live, games):
+    if not live or not live.get("t"):
+        return {"t": [], "g": {}, "cat": {}, "names": {}}
+    last = {k: next((x for x in reversed(v) if x is not None), 0) for k, v in (live.get("g") or {}).items()}
+    top = sorted(last, key=lambda k: -last[k])[:LIVE_SITE_GAMES]
+    return {
+        "t": live["t"],
+        "g": {k: live["g"][k] for k in top},
+        "cat": live.get("cat") or {},
+        "names": {k: (games.get(k) or {}).get("name", k) for k in top},
+        "genre": {k: (games.get(k) or {}).get("l1", "") for k in top},
+    }
+
+
+def _facts(status):
+    official = read_json(Path(FACTS_DIR) / "official.json", {"facts": []})
+    estimates = read_json(Path(FACTS_DIR) / "estimates.json", {"estimates": []})
+    res = (status or {}).get("results") or {}
+    for f in official["facts"]:
+        f["status"] = res.get(f["id"], {"status": "belum_dicek"})
+    for e in estimates["estimates"]:
+        e["status"] = res.get(e["id"], {"status": "belum_dicek"})
+    return {"official": official, "estimates": estimates, "checked_at": (status or {}).get("checked_at")}
+
+
+def build(data_dir, state_dir, site_out, repo, now=None):
+    now = now or utcnow()
+    data_dir, state_dir, site_out = Path(data_dir), Path(state_dir), Path(site_out)
+    if site_out.exists():
+        shutil.rmtree(site_out)
+    shutil.copytree(SITE_SRC, site_out)
+    out = site_out / "data"
+    out.mkdir(parents=True, exist_ok=True)
+
+    index = store.load_index(data_dir)
+    snap = store.latest_hourly(data_dir)
+    health = read_json(state_dir / "last_run.json", {})
+    facts = _facts(read_json(data_dir / "facts_status.json", {}))
+    base = {
+        "schema": 1,
+        "generated_at": iso(now),
+        "repo": repo,
+        "markets": MARKETS,
+        "devices": DEVICES,
+        "default_key": DEFAULT_KEY,
+        "sort_labels": SORT_LABELS,
+        "facts": facts,
+        "freshness": {k: index.get(k) for k in ("first_hour", "last_hourly", "last_live", "last_catalog", "last_run", "hours_saved")},
+        "fx": index.get("fx"),
+    }
+    write_json(out / "health.json", {"generated_at": iso(now), "freshness": base["freshness"], "last_run": health}, compact=True)
+    if snap is None:
+        base["status"] = "menunggu_data"
+        write_json(out / "latest.json", base, compact=True)
+        write_json(out / "live.json", _live_for_site(None, {}), compact=True)
+        write_json(out / "history.json", {"dates": [], "series": {}}, compact=True)
+        write_json(out / "catalog.json", {"games": {}, "blueprints": {}}, compact=True)
+        return base
+
+    rollup_dates = store.list_rollups(data_dir)[-HISTORY_DAYS_SITE:]
+    rollups = [store.load_rollup(data_dir, d) for d in rollup_dates]
+    catalogs = store.latest_catalogs(data_dir, 2)
+    rubric = read_json(Path(FACTS_DIR) / "team_fit.json")
+    concepts = read_json(Path(FACTS_DIR) / "concepts.json")
+    hour_set = {store.hour_from_path(p).strftime("%Y-%m-%dT%H") for p in store.list_hourly_files(data_dir)}
+    first_hour = parse_iso(index["first_hour"] + ":00:00Z") if index.get("first_hour") else None
+    today_hours = analysis.wib_today_hours(hour_set, now, first_hour)
+
+    result = analysis.build(snap, rollups, today_hours, catalogs, rubric, concepts, base["freshness"], now)
+    for by_key in result["scores"].values():
+        for key_scores in by_key.values():
+            for s in key_scores.values():
+                s["fit_detail"] = {"scores": s["fit_detail"]["scores"], "rubric_key": s["fit_detail"]["rubric_key"]}
+    games = _game_table(snap, now)
+
+    latest = dict(base)
+    latest.update({
+        "status": "ok",
+        "snapshot": {"at": snap["at"], "hour": snap["hour"], "archive": snap.get("archive")},
+        "sources": _sources(snap),
+        "global_sort_key": GLOBAL_SORT_KEY,
+        "formulas": {**metrics.FORMULAS, **SCORE_FORMULAS},
+        "components": scoring.COMPONENTS,
+        "weight_sets": scoring.WEIGHT_SETS,
+        "gates_config": scoring.GATES,
+        "min_n": scoring.MIN_N,
+        "seasonal": analysis.seasonal_calendar(),
+        "rubric": rubric,
+        "categories": result["categories"],
+        "scores": result["scores"],
+        "basis": result["basis"],
+        "decision": result["decision"],
+        "alerts": result["alerts"],
+        "concepts": result["concepts"],
+        "comparables": result["comparables"],
+        "overindex": result["overindex"],
+        "games": games,
+        "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health),
+        "class_labels": CLASS_LABELS,
+    })
+    write_json(out / "latest.json", latest, compact=True)
+    hist_keys = [DEFAULT_KEY, "all|high_end_phone", "ph|high_end_phone", "my|high_end_phone", "th|high_end_phone", "vn|high_end_phone", "id|low_end_phone"]
+    write_json(out / "history.json", _history(rollups, hist_keys), compact=True)
+    cat0 = catalogs[0] if catalogs else None
+    write_json(out / "catalog.json", {
+        "date": (cat0 or {}).get("date"),
+        "at": (cat0 or {}).get("at"),
+        "sources": (cat0 or {}).get("sources", {}),
+        "games": result["summaries"],
+        "blueprints": result["blueprints"],
+        "price_changes": result["price_changes"],
+    }, compact=True)
+    live = read_json(state_dir / "live.json", None)
+    write_json(out / "live.json", _live_for_site(live, games), compact=True)
+    return latest

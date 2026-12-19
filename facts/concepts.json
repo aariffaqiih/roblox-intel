@@ -1,0 +1,10 @@
+{
+  "label": "BUKAN FAKTA",
+  "note": "Pemetaan konsep ke genre Roblox adalah penilaian analis berdasarkan dokumen desain milik tim.",
+  "concepts": [
+    {"id": "piket", "name": "Piket Malam — Sekolah Angker", "doc": "GDD_Piket_Malam_Sekolah_Angker.md", "l1": "Survival", "l2": "Survival › 1 vs All", "why": "Bertahan malam bersama teman, satu pemain bisa merasuki hantu."},
+    {"id": "reset", "name": "The Reset", "doc": "Riset-Roblox (laporan sebelumnya)", "l1": "Survival", "l2": "Survival › Escape", "why": "Siklus 5 menit, monster mengingat rute, puzzle untuk lolos."},
+    {"id": "suwuk", "name": "Suwuk", "doc": "Game Design Document (GDD) - Suwuk.pdf", "l1": "Adventure", "l2": "Adventure › Story", "why": "Petualangan folklor Jawa dengan empat akhir."},
+    {"id": "northstar", "name": "NORTHSTAR-12", "doc": "PRD NORTHSTAR-12 — Operator Stasiun Cuaca.pdf", "l1": "Adventure", "l2": "Adventure › Story", "why": "Horor psikologis solo, enam tahap linear."}
+  ]
+}

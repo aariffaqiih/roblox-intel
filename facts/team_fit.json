@@ -1,0 +1,204 @@
+{
+  "label": "BUKAN FAKTA",
+  "title": "Rubrik Kecocokan Tim",
+  "team": "4 orang vibe coder (menulis kode dengan bantuan AI). Tanpa artist, tanpa sound designer, tanpa budget iklan. Aset dari Creator Store atau dibuat dengan AI. Belum pernah merilis game Roblox.",
+  "scale": "1 = sangat berat untuk tim ini, 5 = ringan. Skor akhir = rata-rata berbobot, lalu diubah ke 0–100: (nilai − 1) ÷ 4 × 100.",
+  "criteria": [
+    {"id": "aset", "label": "Kebutuhan aset", "weight": 25, "help": "Banyaknya model 3D, animasi, UI, dan audio buatan sendiri yang dibutuhkan agar setara pembanding."},
+    {"id": "sistem", "label": "Kerumitan sistem", "weight": 20, "help": "Seberapa sulit sistem inti ditulis dan di-debug dengan bantuan AI: fisika, pertarungan real-time, AI musuh, ekonomi."},
+    {"id": "liveops", "label": "Beban update rutin", "weight": 20, "help": "Seberapa sering konten baru harus dirilis agar tetap di chart."},
+    {"id": "multiplayer", "label": "Kerumitan multiplayer", "weight": 15, "help": "Sinkronisasi antar-pemain, latensi, anti-cheat, dan keadilan."},
+    {"id": "konten", "label": "Volume konten", "weight": 20, "help": "Jumlah level, cerita, atau item yang harus didesain manual."}
+  ],
+  "default": {
+    "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 3, "konten": 3},
+    "notes": {"umum": "Belum ada rubrik khusus. Nilai tengah dipakai."}
+  },
+  "genres": {
+    "Simulation": {
+      "scores": {"aset": 4, "sistem": 4, "liveops": 3, "multiplayer": 4, "konten": 3},
+      "notes": {"aset": "Visual sederhana dan banyak UI angka. Aset Creator Store cukup.", "sistem": "Loop berbasis angka, data, dan upgrade cocok ditulis bertahap dengan AI.", "liveops": "Pembanding rutin menambah dunia, telur, atau event."}
+    },
+    "Survival": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 3, "konten": 3},
+      "notes": {"aset": "Suasana (lighting, audio) menentukan kualitas. Tanpa sound designer harus memakai pustaka audio Roblox.", "sistem": "AI musuh dan pathfinding perlu banyak uji.", "multiplayer": "Kerja sama dan pertolongan antar-pemain perlu sinkron."}
+    },
+    "Obby & Platformer": {
+      "scores": {"aset": 4, "sistem": 5, "liveops": 4, "multiplayer": 5, "konten": 2},
+      "notes": {"sistem": "Sistem checkpoint dan stage sederhana.", "konten": "Setiap stage didesain dan diuji manual. AI tidak membangun level dengan baik."}
+    },
+    "Roleplay & Avatar Sim": {
+      "scores": {"aset": 1, "sistem": 3, "liveops": 2, "multiplayer": 3, "konten": 1},
+      "notes": {"aset": "Butuh banyak rumah, kendaraan, pakaian, dan animasi interaksi.", "konten": "Daya tarik datang dari volume dan kualitas dunia."}
+    },
+    "RPG": {
+      "scores": {"aset": 2, "sistem": 2, "liveops": 2, "multiplayer": 3, "konten": 1},
+      "notes": {"sistem": "Pertarungan, skill, dan keseimbangan stat rumit.", "konten": "Butuh banyak musuh, quest, dan area."}
+    },
+    "Action": {
+      "scores": {"aset": 2, "sistem": 2, "liveops": 3, "multiplayer": 2, "konten": 3},
+      "notes": {"aset": "Animasi serangan menentukan rasa permainan.", "multiplayer": "Pertarungan real-time sensitif terhadap latensi."}
+    },
+    "Shooter": {
+      "scores": {"aset": 2, "sistem": 2, "liveops": 3, "multiplayer": 1, "konten": 3},
+      "notes": {"multiplayer": "Registrasi tembakan, latensi, dan anti-cheat adalah pekerjaan berat.", "aset": "Senjata, animasi, dan efek perlu kualitas tinggi."}
+    },
+    "Strategy": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 2, "multiplayer": 4, "konten": 2},
+      "notes": {"konten": "Butuh banyak unit dan keseimbangan.", "liveops": "Pembanding rutin menambah unit dan mode."}
+    },
+    "Party & Casual": {
+      "scores": {"aset": 4, "sistem": 4, "liveops": 3, "multiplayer": 3, "konten": 3},
+      "notes": {"sistem": "Ronde pendek dengan aturan sederhana.", "multiplayer": "Butuh pemain cukup per server agar seru."}
+    },
+    "Puzzle": {
+      "scores": {"aset": 4, "sistem": 3, "liveops": 3, "multiplayer": 4, "konten": 2},
+      "notes": {"konten": "Setiap teka-teki dirancang dan diuji manual."}
+    },
+    "Adventure": {
+      "scores": {"aset": 2, "sistem": 3, "liveops": 3, "multiplayer": 4, "konten": 1},
+      "notes": {"aset": "Dunia untuk dijelajahi butuh banyak lingkungan.", "konten": "Cerita dan area habis dimainkan, lalu perlu ditambah."}
+    },
+    "Sports & Racing": {
+      "scores": {"aset": 3, "sistem": 2, "liveops": 3, "multiplayer": 2, "konten": 3},
+      "notes": {"sistem": "Fisika kendaraan atau bola perlu penyetelan teliti.", "multiplayer": "Balapan dan olahraga sensitif terhadap latensi."}
+    },
+    "Entertainment": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 4, "konten": 3},
+      "notes": {}
+    },
+    "Social": {
+      "scores": {"aset": 3, "sistem": 4, "liveops": 2, "multiplayer": 3, "konten": 3},
+      "notes": {"liveops": "Butuh komunitas aktif agar ramai."}
+    },
+    "Education": {
+      "scores": {"aset": 3, "sistem": 4, "liveops": 3, "multiplayer": 4, "konten": 2},
+      "notes": {"konten": "Materi belajar harus disusun dan diperiksa."}
+    },
+    "Shopping": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 2, "multiplayer": 4, "konten": 2},
+      "notes": {}
+    }
+  },
+  "subgenres": {
+    "Simulation › Incremental Simulator": {
+      "scores": {"aset": 4, "sistem": 5, "liveops": 3, "multiplayer": 5, "konten": 3},
+      "notes": {"sistem": "Klik, kumpulkan, upgrade, rebirth. Paling mudah di-vibe-code.", "multiplayer": "Hampir tanpa interaksi real-time antar-pemain."}
+    },
+    "Simulation › Tycoon": {
+      "scores": {"aset": 3, "sistem": 4, "liveops": 3, "multiplayer": 4, "konten": 3},
+      "notes": {"aset": "Butuh banyak bagian bangunan dan dekorasi untuk dibuka bertahap."}
+    },
+    "Simulation › Idle": {
+      "scores": {"aset": 4, "sistem": 5, "liveops": 3, "multiplayer": 5, "konten": 3},
+      "notes": {"sistem": "Logika waktu dan angka, mudah diuji."}
+    },
+    "Simulation › Physics Sim": {
+      "scores": {"aset": 4, "sistem": 2, "liveops": 3, "multiplayer": 2, "konten": 4},
+      "notes": {"sistem": "Fisika dan ragdoll sulit distabilkan.", "multiplayer": "Replikasi fisika antar-pemain rawan lag."}
+    },
+    "Simulation › Sandbox": {
+      "scores": {"aset": 3, "sistem": 2, "liveops": 3, "multiplayer": 2, "konten": 4},
+      "notes": {"sistem": "Sistem membangun bebas dan penyimpanan rumit."}
+    },
+    "Simulation › Vehicle Sim": {
+      "scores": {"aset": 2, "sistem": 2, "liveops": 3, "multiplayer": 3, "konten": 3},
+      "notes": {"aset": "Model kendaraan menentukan daya tarik.", "sistem": "Fisika kendaraan perlu penyetelan."}
+    },
+    "Survival › 1 vs All": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 2, "konten": 3},
+      "notes": {"multiplayer": "Keseimbangan peran pemburu dan pelari, serta matchmaking, sulit."}
+    },
+    "Survival › Escape": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 4, "konten": 2},
+      "notes": {"konten": "Rute dan rintangan dirancang manual."}
+    },
+    "Obby & Platformer › Tower Obby": {
+      "scores": {"aset": 4, "sistem": 5, "liveops": 4, "multiplayer": 5, "konten": 3},
+      "notes": {"konten": "Bagian tower bisa disusun dari modul berulang."}
+    },
+    "RPG › Action RPG": {
+      "scores": {"aset": 1, "sistem": 1, "liveops": 2, "multiplayer": 2, "konten": 1},
+      "notes": {}
+    },
+    "Strategy › Tower Defense": {
+      "scores": {"aset": 2, "sistem": 3, "liveops": 2, "multiplayer": 4, "konten": 2},
+      "notes": {"aset": "Butuh banyak model unit dan musuh dengan animasi."}
+    },
+    "Party & Casual › Minigame": {
+      "scores": {"aset": 3, "sistem": 3, "liveops": 3, "multiplayer": 3, "konten": 2},
+      "notes": {"konten": "Setiap minigame adalah game kecil tersendiri."}
+    },
+    "Roleplay & Avatar Sim › Pet Care": {
+      "scores": {"aset": 2, "sistem": 3, "liveops": 2, "multiplayer": 3, "konten": 2},
+      "notes": {}
+    }
+  },
+  "mvp": {
+    "default": {
+      "loop": "Tentukan satu aksi utama yang bisa diulang dalam 30 detik dan satu alasan untuk kembali besok.",
+      "fitur": ["Satu aksi utama yang jelas tanpa tutorial panjang", "Satu jalur progres yang tersimpan (DataStore)", "Tombol toko yang menampilkan harga dinamis"],
+      "hindari": ["Membangun banyak mode sebelum loop utama terbukti seru"]
+    },
+    "Simulation": {
+      "loop": "Lakukan aksi → dapat mata uang → beli upgrade → aksi berikutnya lebih cepat atau hasilnya lebih besar.",
+      "fitur": ["Satu aksi utama (klik, lempar, tebang, pancing) dengan umpan balik angka yang besar", "3–5 tingkat upgrade dan satu area kedua yang dibuka", "Leaderboard dan penyimpanan progres", "Hadiah kecil untuk kembali besok"],
+      "hindari": ["Membuat banyak dunia sebelum dunia pertama dimainkan berulang", "Ekonomi yang inflasi tanpa batas"]
+    },
+    "Simulation › Incremental Simulator": {
+      "loop": "Lakukan aksi berulang → angka naik → buka kemampuan baru → rebirth untuk pengganda permanen.",
+      "fitur": ["Satu aksi inti dengan efek visual dan angka yang memuaskan", "Upgrade bertingkat dan rebirth", "Hewan atau pendamping pengganda (gacha sederhana) yang terlihat oleh pemain lain", "Leaderboard server"],
+      "hindari": ["Gacha dengan peluang yang tidak ditampilkan", "Progres yang terasa macet di 10 menit pertama"]
+    },
+    "Simulation › Tycoon": {
+      "loop": "Kumpulkan uang dari mesin → beli bagian bangunan berikutnya → penghasilan naik.",
+      "fitur": ["Plot pribadi per pemain dengan 15–25 tombol beli bertahap", "Satu mesin penghasil yang bisa di-upgrade", "Penyimpanan progres plot", "Akhir tahap pertama yang jelas dalam 15–20 menit"],
+      "hindari": ["Ratusan bagian bangunan sebelum tahap pertama diuji"]
+    },
+    "Simulation › Idle": {
+      "loop": "Atur penghasil → tinggalkan → kembali untuk memanen dan upgrade.",
+      "fitur": ["Penghasilan saat offline", "Upgrade bertingkat", "Notifikasi alasan kembali"],
+      "hindari": ["Terlalu sedikit keputusan bagi pemain"]
+    },
+    "Simulation › Physics Sim": {
+      "loop": "Lakukan aksi fisika yang lucu atau memuaskan → dapat poin → buka alat yang lebih kuat.",
+      "fitur": ["Satu interaksi fisika yang lucu untuk direkam", "Upgrade kekuatan atau alat", "Mode solo agar tidak bergantung replikasi"],
+      "hindari": ["Interaksi fisika antar-pemain sebelum performa HP diuji"]
+    },
+    "Survival": {
+      "loop": "Persiapan singkat → bertahan dari ancaman → hadiah → ancaman berikutnya lebih berat.",
+      "fitur": ["Satu ancaman dengan tanda bahaya yang jelas di layar HP", "Siklus pendek 3–5 menit", "Pertolongan teman", "Rekor bertahan yang bisa dipamerkan"],
+      "hindari": ["Gelap total di layar HP", "Bergantung pada obrolan suara atau teks"]
+    },
+    "Survival › 1 vs All": {
+      "loop": "Satu pemain memburu, sisanya kabur atau menyelesaikan tugas, lalu peran bergantian.",
+      "fitur": ["Dua peran dengan kemampuan seimbang", "Ronde 3–5 menit", "Antrean peran yang adil", "Penyesuaian kesulitan saat lobi sepi"],
+      "hindari": ["Menjual giliran peran atau keunggulan kekuatan"]
+    },
+    "Obby & Platformer": {
+      "loop": "Lompat → capai checkpoint → stage berikutnya lebih sulit.",
+      "fitur": ["20–40 stage dengan tingkat kesulitan naik bertahap", "Checkpoint tersimpan", "Produk lewati stage dan kosmetik jejak"],
+      "hindari": ["Stage curang yang membuat frustrasi"]
+    },
+    "Obby & Platformer › Tower Obby": {
+      "loop": "Panjat tower → jatuh → coba lagi lebih jauh.",
+      "fitur": ["Tower dari modul berulang yang diacak", "Timer dan leaderboard", "Produk lewati bagian dan kosmetik"],
+      "hindari": ["Modul yang tidak diuji di layar HP"]
+    },
+    "Party & Casual": {
+      "loop": "Ronde singkat → pemenang → ronde berikutnya.",
+      "fitur": ["3–5 minigame dengan aturan satu kalimat", "Pengisian server cepat", "Kosmetik yang terlihat pemain lain"],
+      "hindari": ["Minigame yang butuh penjelasan panjang"]
+    },
+    "Puzzle": {
+      "loop": "Lihat teka-teki → coba → berhasil → teka-teki berikutnya.",
+      "fitur": ["Teka-teki pendek yang bisa dimainkan berdua", "Petunjuk berbayar atau gratis lewat iklan"],
+      "hindari": ["Teka-teki buntu ketika teman keluar"]
+    },
+    "Adventure": {
+      "loop": "Jelajahi → temukan → buka area berikutnya.",
+      "fitur": ["Satu area padat dengan rahasia", "Koleksi yang tersimpan"],
+      "hindari": ["Cerita panjang tanpa alasan kembali"]
+    }
+  }
+}

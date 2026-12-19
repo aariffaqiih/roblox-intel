@@ -1,0 +1,89 @@
+name: collect
+
+# Tiap 5 menit, digeser dari menit ke-0 karena GitHub sering terlambat di awal jam.
+on:
+  schedule:
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Paksa tier: kosong, hourly, daily, atau all"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+      FORCE: ${{ inputs.force }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Ambil branch data
+        run: bash scripts/checkout-data.sh
+
+      - name: Pulihkan state live
+        uses: actions/cache/restore@v6
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Kumpulkan data dan bangun situs
+        id: run
+        run: |
+          mkdir -p state out
+          ARGS=""
+          case "${FORCE}" in
+            hourly|daily|all) ARGS="--force ${FORCE}" ;;
+            "") ;;
+            *) echo "Input force tidak dikenal: ${FORCE}" >&2; exit 2 ;;
+          esac
+          python -m robloxintel run --data data --state state --out out --site _site ${ARGS}
+          echo "commit=$(python -m robloxintel commit-needed --state state)" >> "$GITHUB_OUTPUT"
+
+      - name: Unggah arsip mentah ke Release
+        if: steps.run.outputs.commit == 'true'
+        run: bash scripts/upload-raw.sh
+
+      - name: Simpan data ke branch data
+        if: steps.run.outputs.commit == 'true'
+        run: bash scripts/commit-data.sh
+
+      - name: Simpan state live
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Laporkan kegagalan
+        if: failure()
+        run: bash scripts/report-failure.sh

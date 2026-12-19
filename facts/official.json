@@ -1,0 +1,200 @@
+{
+  "label": "FAKTA",
+  "note": "Fakta dari sumber resmi. `check.contains` adalah teks yang harus ditemukan di halaman sumber. Pemeriksa mingguan (python -m robloxintel verify-facts) mengisi status terverifikasi atau gagal.",
+  "facts": [
+    {
+      "id": "te_definition",
+      "group": "Cara kerja chart Roblox",
+      "title": "Definisi Top Earning",
+      "value": "Diurutkan menurut total Robux yang dibelanjakan dalam 7 hari terakhir",
+      "source": "Roblox explore-api (teks infoText chart Top Earning)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-earning&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["sorted by total robux spent in the last 7 days"]},
+      "used_for": "Dasar semua metrik belanja per kategori."
+    },
+    {
+      "id": "chart_eligibility",
+      "group": "Cara kerja chart Roblox",
+      "title": "Syarat masuk chart Top Earning dan Top Revisited",
+      "value": "Minimal 5.000 pengguna harian, atau 10% teratas menurut DAU, atau 30 game paling banyak dimainkan",
+      "source": "Roblox explore-api (teks infoText)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-earning&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["at least 5,000 daily users", "top 10% of daily active users", "top 30 most played experiences"]},
+      "used_for": "Target KPI resmi: 5.000 pengguna harian agar bisa masuk chart."
+    },
+    {
+      "id": "chart_filters",
+      "group": "Cara kerja chart Roblox",
+      "title": "Urutan chart dipengaruhi filter perangkat dan lokasi",
+      "value": "Urutan game mengikuti filter perangkat dan lokasi yang dipilih",
+      "source": "Roblox explore-api (teks infoText)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-earning&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["subject to the device and location filters applied"]},
+      "used_for": "Dasar perbandingan Indonesia vs negara lain."
+    },
+    {
+      "id": "revisited_definition",
+      "group": "Cara kerja chart Roblox",
+      "title": "Definisi Top Revisited",
+      "value": "Diurutkan menurut proporsi pengguna yang kembali setelah seminggu",
+      "source": "Roblox explore-api (teks infoText chart Top Revisited)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-revisited&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["proportion of users who come back after a week"]},
+      "used_for": "Komponen retensi."
+    },
+    {
+      "id": "trending_definition",
+      "group": "Cara kerja chart Roblox",
+      "title": "Definisi Top Trending",
+      "value": "Kenaikan relatif pengguna aktif harian terbesar selama seminggu terakhir",
+      "source": "Roblox explore-api (teks infoText chart Top Trending)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-trending&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["largest relative increase in daily active users over the past week"]},
+      "used_for": "Komponen momentum sebelum riwayat 14 hari tersedia."
+    },
+    {
+      "id": "playing_now_global",
+      "group": "Cara kerja chart Roblox",
+      "title": "Top Playing Now tidak bisa difilter negara",
+      "value": "Hasil untuk semua perangkat dan lokasi",
+      "source": "Roblox explore-api (subtitle chart Top Playing Now)",
+      "url": "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=00000000-0000-0000-0000-000000000000&sortId=top-playing-now&device=high_end_phone&country=id",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Results for all devices and locations"]},
+      "used_for": "Batasan: jumlah pemain per game selalu global."
+    },
+    {
+      "id": "genre_sorts",
+      "group": "Cara kerja chart Roblox",
+      "title": "Genre dipakai untuk chart per genre",
+      "value": "Roblox memakai genre dan sub-genre untuk menempatkan game di chart top dan trending per genre",
+      "source": "Roblox Creator Hub — Genres",
+      "url": "https://create.roblox.com/docs/production/publishing/experience-genres",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["genre-specific top and trending sorts on the Charts page"]},
+      "used_for": "Checklist rilis: pilih genre dan sub-genre dengan tepat."
+    },
+    {
+      "id": "genre_delay",
+      "group": "Cara kerja chart Roblox",
+      "title": "Perubahan genre butuh beberapa hari di sistem discovery",
+      "value": "Genre langsung berubah di halaman game, tetapi bisa butuh beberapa hari di chart per genre",
+      "source": "Roblox Creator Hub — Genres",
+      "url": "https://create.roblox.com/docs/production/publishing/experience-genres",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["may take a few days to reflect in other Discovery systems"]},
+      "used_for": "Checklist rilis."
+    },
+    {
+      "id": "devex_rate",
+      "group": "Ekonomi kreator",
+      "title": "Tarif DevEx standar",
+      "value": 0.0038,
+      "unit": "USD per Earned Robux",
+      "source": "Roblox Support — Developer Exchange Help and Information",
+      "url": "https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["$0.0038"]},
+      "used_for": "Kalkulator pendapatan."
+    },
+    {
+      "id": "devex_threshold",
+      "group": "Ekonomi kreator",
+      "title": "Contoh ambang DevEx",
+      "value": "30.000 Earned Robux = US$114",
+      "source": "Roblox Support — Developer Exchange Help and Information",
+      "url": "https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["$114 USD for 30,000 Earned Robux"]},
+      "used_for": "Kalkulator pendapatan."
+    },
+    {
+      "id": "devex_us18",
+      "group": "Ekonomi kreator",
+      "title": "Tarif DevEx khusus pemain AS 18+",
+      "value": 0.0054,
+      "unit": "USD per Earned Robux",
+      "source": "Roblox Support — Developer Exchange Help and Information",
+      "url": "https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["$0.0054"]},
+      "used_for": "Catatan: pemain Indonesia tidak memenuhi tarif ini."
+    },
+    {
+      "id": "regional_pricing",
+      "group": "Harga",
+      "title": "Harga regional aktif bawaan untuk game pass",
+      "value": "Aktif secara default untuk semua game pass baru dan lama",
+      "source": "Roblox Creator Hub — Regional pricing",
+      "url": "https://create.roblox.com/docs/production/monetization/regional-pricing",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Regional pricing is enabled by default for all new and existing passes"]},
+      "used_for": "Harga di dashboard adalah harga dasar global. Pemain Indonesia bisa melihat harga lebih rendah."
+    },
+    {
+      "id": "economic_location",
+      "group": "Harga",
+      "title": "Harga regional memakai lokasi ekonomi",
+      "value": "Lokasi ekonomi tidak selalu sama dengan lokasi akun",
+      "source": "Roblox Creator Hub — Regional pricing",
+      "url": "https://create.roblox.com/docs/production/monetization/regional-pricing",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Economic location is not always the same as account location"]},
+      "used_for": "Batasan interpretasi harga."
+    },
+    {
+      "id": "hardcoded_price",
+      "group": "Harga",
+      "title": "Harga yang ditulis mati di UI tidak ikut berubah",
+      "value": "Pemain ditagih harga regional, tetapi UI tetap menampilkan angka yang ditulis mati",
+      "source": "Roblox Creator Hub — Regional pricing",
+      "url": "https://create.roblox.com/docs/production/monetization/regional-pricing",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["the UI still shows them the hard-coded value"]},
+      "used_for": "Checklist rilis: tampilkan harga lewat GetProductInfoAsync."
+    },
+    {
+      "id": "actions_schedule",
+      "group": "Batas sistem dashboard",
+      "title": "Jadwal GitHub Actions minimal 5 menit dan bisa tertunda",
+      "value": "Interval terpendek 5 menit. Jadwal bisa tertunda saat beban tinggi, terutama di awal jam",
+      "source": "GitHub Docs — Events that trigger workflows",
+      "url": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["The shortest interval you can run scheduled workflows is once every 5 minutes", "High load times include the start of every hour"]},
+      "used_for": "Menjelaskan jeda data 5–15 menit."
+    },
+    {
+      "id": "jisdor_fallback",
+      "group": "Kurs",
+      "title": "Kurs JISDOR 18 Desember 2026",
+      "value": 18423,
+      "unit": "Rupiah per USD",
+      "source": "Bank Indonesia — JISDOR",
+      "url": "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/Default.aspx",
+      "accessed": "2026-12-19",
+      "check": {"contains": []},
+      "used_for": "Kurs cadangan. Kolektor harian mengambil kurs terbaru dari halaman yang sama."
+    },
+    {
+      "id": "q3_2026",
+      "group": "Platform (konteks)",
+      "title": "Roblox Q3 2026: DAU, jam bermain, bookings, pendapatan",
+      "value": "DAU 138 juta; 34 miliar jam; bookings US$1,697 miliar (−12% YoY); pendapatan US$1,572 miliar (+16% YoY)",
+      "source": "Roblox — Q3 2026 Shareholder Letter (PDF)",
+      "url": "https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["1,697", "1,572"], "pdf": true},
+      "corroboration": [
+        "https://www.benzinga.com/news/26/10/62722787/roblox-q3-2026-earnings-call-transcript",
+        "https://6ix.com/news/roblox-third-quarter-2026-investor-data-sheet"
+      ],
+      "used_for": "Konteks platform saja. Tidak dipakai dalam skor kategori."
+    }
+  ]
+}
