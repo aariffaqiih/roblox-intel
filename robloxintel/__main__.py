@@ -83,6 +83,7 @@ def cmd_commit_needed(args):
         or saved.get("catalog")
         or saved.get("rollups")
         or saved.get("catalog_progress")
+        or saved.get("state_backup")
         or saved.get("index")
     )
     print("true" if need else "false")

@@ -199,7 +199,7 @@
     'keputusan': pageKeputusan, 'peta': pagePeta, 'kategori': pageKategori, 'pembanding': pagePembanding,
     'minggu': pageMinggu, 'game-kita': pageGameKita, 'rencana': pageRencana, 'sumber': pageSumber
   };
-  var USES_FILTER = { 'peta': 1, 'kategori': 1, 'pembanding': 1, 'minggu': 1 };
+  var USES_FILTER = { 'peta': 1, 'kategori': 1, 'pembanding': 1 };
 
   function render(keepScroll) {
     if (!S.latest) return;
@@ -263,12 +263,12 @@
       lines: ['Komponen skor dihitung dari chart resmi (HITUNGAN). Bobot komponen dan rubrik kecocokan tim adalah keputusan analis.', 'Peringkat lengkap ada di bawah dan di halaman Peta Peluang.'] }) + '</div>';
     h += '<div class="big">' + esc(title) + '</div>';
     if (g2) {
-      h += '<div class="sub" style="margin-top:4px">Genre induk: <b>' + esc(g1.genre) + '</b> (Gabungan ' + nf(g1.combined) + ' · Peluang ' + nf(g1.opp) + ' · Kecocokan ' + nf(g1.fit) + ')</div>';
+      h += '<div class="sub" style="margin-top:4px">Genre induk: <b>' + esc(g1.genre) + '</b> (Gabungan ' + nf(g1.combined, 1) + ' · Peluang ' + nf(g1.opp, 1) + ' · Kecocokan ' + nf(g1.fit, 1) + ')</div>';
     }
     h += '<div class="kpis">' +
-      '<div class="kpi"><b>' + nf(mainScore.combined) + '</b><span>Skor gabungan /100 ' + chip('BUKAN FAKTA', provScore('combined')) + '</span></div>' +
-      '<div class="kpi"><b>' + nf(mainScore.opp) + '</b><span>Peluang pasar ' + chip('BUKAN FAKTA', provScore('opp')) + '</span></div>' +
-      '<div class="kpi"><b>' + nf(mainScore.fit) + '</b><span>Kecocokan tim ' + chip('BUKAN FAKTA', provScore('fit')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.combined, 1) + '</b><span>Skor gabungan /100 ' + chip('BUKAN FAKTA', provScore('combined')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.opp, 1) + '</b><span>Peluang pasar ' + chip('BUKAN FAKTA', provScore('opp')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.fit, 1) + '</b><span>Kecocokan tim ' + chip('BUKAN FAKTA', provScore('fit')) + '</span></div>' +
       '<div class="kpi"><b><span class="badge lv-' + c.level + '">' + c.level + '</span></b><span>Keyakinan ' + chip('BUKAN FAKTA', provGates()) + '</span></div>' +
       '</div></div>';
     h += '<h2>Kenapa</h2><ol class="steps">' + D.reasons.map(function (r) {
@@ -283,12 +283,17 @@
     h += '<details class="card"><summary>Gerbang keyakinan: ' + c.gates.filter(function (g) { return g.pass; }).length + ' dari ' + c.gates.length + ' lolos</summary>' +
       c.gates.map(gateRow).join('') + '<p class="small muted">Keyakinan naik otomatis seiring data harian terkumpul. Keputusan final sebaiknya menunggu level Sedang atau Tinggi.</p></details>';
     if (D.sub_ranking && D.sub_ranking.length) {
-      h += '<h2>Sub-genre dalam ' + esc(g1.genre) + '</h2><div class="tablewrap"><table><thead><tr><th>Sub-genre</th><th>Gabungan</th><th>Peluang</th><th>Kecocokan</th><th>Game di Top Earning 1–100</th></tr></thead><tbody>' +
-        D.sub_ranking.map(function (r) { return '<tr><td>' + esc(r.genre.split(SEP)[1] || r.genre) + '</td><td>' + nf(r.combined) + '</td><td>' + nf(r.opp) + '</td><td>' + nf(r.fit) + '</td><td>' + nf(r.te_n100, 1) + '</td></tr>'; }).join('') +
+      var cov1 = ((L.l2_coverage || {})[k] || {})[g1.genre];
+      h += '<h2>Sub-genre dalam ' + esc(g1.genre) + '</h2>';
+      if (cov1 && cov1.missing > 0) {
+        h += '<p class="small muted">Catatan data: <b>' + cov1.missing + ' dari ' + cov1.total + ' game (' + pct(cov1.ratio) + ')</b> di ' + esc(g1.genre) + ' belum mengisi sub-genre (l2 kosong) dan dikeluarkan dari normalisasi sub-genre.</p>';
+      }
+      h += '<div class="tablewrap"><table><thead><tr><th>Sub-genre</th><th>Gabungan</th><th>Peluang</th><th>Kecocokan</th><th>Game di Top Earning 1–100</th></tr></thead><tbody>' +
+        D.sub_ranking.map(function (r) { return '<tr><td>' + esc(r.genre.split(SEP)[1] || r.genre) + '</td><td>' + nf(r.combined, 1) + '</td><td>' + nf(r.opp, 1) + '</td><td>' + nf(r.fit, 1) + '</td><td>' + nf(r.te_n100, 1) + '</td></tr>'; }).join('') +
         '</tbody></table></div>';
     }
     h += '<h2>Peringkat kategori</h2><div class="tablewrap"><table><thead><tr><th>Kategori</th><th>Gabungan</th><th>Peluang</th><th>Kecocokan</th></tr></thead><tbody>' +
-      D.ranking.slice(0, 8).map(function (r, i) { return '<tr' + (i === 0 ? ' class="sel"' : '') + '><td>' + (i + 1) + '. ' + esc(r.genre) + '</td><td>' + nf(r.combined) + '</td><td>' + nf(r.opp) + '</td><td>' + nf(r.fit) + '</td></tr>'; }).join('') +
+      D.ranking.slice(0, 8).map(function (r, i) { return '<tr' + (i === 0 ? ' class="sel"' : '') + '><td>' + (i + 1) + '. ' + esc(r.genre) + '</td><td>' + nf(r.combined, 1) + '</td><td>' + nf(r.opp, 1) + '</td><td>' + nf(r.fit, 1) + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="small muted">Detail metrik per kategori ada di halaman Kategori. Rencana kerja lengkap ada di halaman Rencana Aksi.</p>';
     return h;
   }
@@ -303,7 +308,7 @@
       chip('BUKAN FAKTA', { title: 'Set bobot', lines: Object.keys(sets).map(function (id) { return sets[id].label + ': ' + Object.keys(sets[id].w).map(function (c) { return c + ' ' + sets[id].w[c]; }).join(', '); }), formula: L.formulas.opp });
     var pts = Object.keys(sc).map(function (g) { return { g: g, x: sc[g].fit, y: sc[g].opp[S.setId], n: (cs[g] || {}).te_n100 || 0, c: sc[g].combined[S.setId] }; });
     if (!pts.length) return h + '<div class="card">Belum ada kategori yang memenuhi syarat sampel di pasar ini.</div>';
-    var W = 680, H = 430, P = 44;
+    var W = 680, H = 460, P = 48;
     var sx = function (v) { return P + v / 100 * (W - 2 * P); }, sy = function (v) { return H - P - v / 100 * (H - 2 * P); };
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Peta peluang">';
     svg += '<rect x="' + sx(50) + '" y="' + sy(100) + '" width="' + (sx(100) - sx(50)) + '" height="' + (sy(50) - sy(100)) + '" fill="#e3f4f0"/>';
@@ -314,11 +319,20 @@
     svg += '<text x="' + (sx(100) - 4) + '" y="' + (sy(0) - 6) + '" text-anchor="end" font-size="12" fill="#5a6d79">Mudah dibuat, pasar kecil</text>';
     svg += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#5a6d79">Kecocokan tim →</text>';
     svg += '<text x="14" y="' + (H / 2) + '" text-anchor="middle" font-size="12" fill="#5a6d79" transform="rotate(-90 14 ' + (H / 2) + ')">Peluang pasar →</text>';
+    var placed = [];
     pts.sort(function (a, b) { return a.c - b.c; }).forEach(function (p, i) {
       var r = 5 + Math.sqrt(p.n) * 2.2;
       var top = i === pts.length - 1;
-      svg += '<circle cx="' + sx(p.x) + '" cy="' + sy(p.y) + '" r="' + r.toFixed(1) + '" fill="' + (top ? '#00665e' : '#1d5fa8') + '" fill-opacity="' + (top ? 0.9 : 0.45) + '"/>';
-      svg += '<text x="' + (sx(p.x) + r + 3) + '" y="' + (sy(p.y) + 4) + '" font-size="12" fill="#13293a"' + (top ? ' font-weight="700"' : '') + '>' + esc(p.g) + '</text>';
+      var cx = sx(p.x), cy = sy(p.y);
+      var lx = cx + r + 4, ly = Math.min(sy(0) - 8, Math.max(P + 12, cy + 4));
+      for (var k2 = 0; k2 < 6; k2++) {
+        var hit = placed.some(function (q) { return Math.abs(q.y - ly) < 14 && Math.abs(q.x - lx) < 110; });
+        if (!hit) break;
+        ly = Math.max(P + 12, ly - 14);
+      }
+      placed.push({ x: lx, y: ly });
+      svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r.toFixed(1) + '" fill="' + (top ? '#00665e' : '#1d5fa8') + '" fill-opacity="' + (top ? 0.9 : 0.45) + '"/>';
+      svg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" font-size="12" fill="#13293a"' + (top ? ' font-weight="700"' : '') + '>' + esc(p.g) + '</text>';
     });
     svg += '</svg>';
     h += '<div class="card">' + svg + '</div>';
@@ -350,7 +364,8 @@
     ['new90_n', 'Game berumur ≤90 hari', function (v) { return nf(v, 1); }],
     ['creators', 'Kreator berbeda', function (v) { return nf(v, 1); }],
     ['top3_conc', 'Bobot 3 game teratas', function (v) { return pct(v); }],
-    ['eff_gap', 'Selisih peringkat belanja vs pemain', function (v) { return nf(v, 1); }],
+    ['hhi_norm', 'Indeks dominasi HHI', function (v) { return pct(v); }],
+    ['eff_gap', 'Selisih peringkat belanja vs CCU global', function (v) { return nf(v, 1); }],
     ['rev_n', 'Game di Top Revisited', function (v) { return nf(v, 1); }],
     ['trend_n', 'Game di Trending + Up-and-Coming', function (v) { return nf(v, 1); }],
     ['ccu_sum', 'Pemain serentak global (game Top Earning)', function (v) { return nf(v); }],
@@ -424,8 +439,8 @@
       var sc2 = scores(2, k);
       var cov = ((L.l2_coverage || {})[k] || {})[g];
       h += '<h3>Sub-genre</h3>';
-      if (cov && cov.ratio > 0.25) {
-        h += '<p class="small muted">Peringatan bias data: <b>' + cov.missing + ' dari ' + cov.total + ' game (' + pct(cov.ratio) + ')</b> kategori ini di Top Earning 1–100 tidak mengisi sub-genre (l2 kosong), sehingga peringkat sub-genre belum mewakili seluruh game teratas.</p>';
+      if (cov && cov.missing > 0) {
+        h += '<p class="small muted">Peringatan bias data: <b>' + cov.missing + ' dari ' + cov.total + ' game (' + pct(cov.ratio) + ')</b> kategori ini di Top Earning 1–100 tidak mengisi sub-genre (l2 kosong), sehingga peringkat sub-genre belum mewakili seluruh game teratas dan bucket kosong dikeluarkan dari normalisasi skor.</p>';
       }
       h += '<div class="tablewrap"><table><thead><tr><th>Sub-genre</th><th>Porsi berbobot</th><th>Top Earning 1–100</th><th>≤180 hari</th><th>Gabungan</th></tr></thead><tbody>' + subList.map(function (x) {
         var mm = subs[x];
@@ -501,27 +516,36 @@
       if (!bp) {
         h += '<p class="muted">Katalog belum tersedia untuk kategori ini. Katalog diambil sekali sehari untuk 50 game teratas Top Earning tiap pasar.</p>';
       } else {
-        h += '<p class="small">' + bp.n_games + ' game pembanding punya katalog. Median ' + nf(bp.median_pass_count, 1) + ' game pass dan ' + nf(bp.median_product_count, 1) + ' developer product yang dijual per game.</p>';
-        h += '<div class="tablewrap"><table><thead><tr><th>Kelas produk ' + estChip('Kelas produk', ['Ditentukan dari kata kunci nama produk. Aturan ada di robloxintel/classify.py.']) + '</th><th>Dijual oleh</th><th>Game pass: median (p25–p75)</th><th>Dev. product: median (p25–p75)</th><th>Contoh</th></tr></thead><tbody>' +
+        var metaNotes = ['Median harga dihitung per game dulu lalu antar-game agar game dengan banyak SKU tidak mendominasi.'];
+        if (bp.filtered_dummy) metaNotes.push(nf(bp.filtered_dummy) + ' item dummy/iklan/tes atau ≥50.000 R$ disaring.');
+        if (bp.truncated_games) metaNotes.push(nf(bp.truncated_games) + ' dari ' + bp.n_games + ' pembanding katalognya terpotong (>500 item di API).');
+        h += '<p class="small">' + bp.n_games + ' game pembanding punya katalog. Median ' + nf(bp.median_pass_count, 1) + ' game pass dan ' + nf(bp.median_product_count, 1) + ' developer product valid per game. <span class="muted">' + esc(metaNotes.join(' ')) + '</span></p>';
+        h += '<div class="tablewrap"><table><thead><tr><th>Kelas produk ' + estChip('Kelas produk', ['Ditentukan dari kata kunci nama produk setelah memisahkan atribut gift. Aturan ada di robloxintel/classify.py.']) + '</th><th>Dijual oleh</th><th>Fitur Gift</th><th>Game pass: median (p25–p75)</th><th>Dev. product: median (p25–p75)</th><th>Contoh</th></tr></thead><tbody>' +
           bp.classes.map(function (c) {
-            var ps = c.pass ? nf(c.pass.median) + ' R$ (' + nf(c.pass.p25) + '–' + nf(c.pass.p75) + ', n=' + c.pass.n + ')' : '–';
-            var ds = c.product ? nf(c.product.median) + ' R$ (' + nf(c.product.p25) + '–' + nf(c.product.p75) + ', n=' + c.product.n + ')' : '–';
-            return '<tr><td>' + esc(c.label) + '</td><td>' + c.games + ' dari ' + bp.n_games + ' game</td><td>' + ps + '</td><td>' + ds + '</td><td class="small">' +
+            var ps = c.pass ? nf(c.pass.median) + ' R$ (' + nf(c.pass.p25) + '–' + nf(c.pass.p75) + ', ' + c.pass.n + ' game)' : '–';
+            var ds = c.product ? nf(c.product.median) + ' R$ (' + nf(c.product.p25) + '–' + nf(c.product.p75) + ', ' + c.product.n + ' game)' : '–';
+            var gf = c.gift_games ? c.gift_games + '/' + bp.n_games + ' game' : '–';
+            return '<tr><td>' + esc(c.label) + '</td><td>' + c.games + ' dari ' + bp.n_games + ' game</td><td>' + gf + '</td><td>' + ps + '</td><td>' + ds + '</td><td class="small">' +
               c.examples.map(function (e) { return esc(e.name) + ' (' + nf(e.price) + ')'; }).join('; ') + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
-      h += '<h2>Daftar harga per game ' + chip('FAKTA', catProv) + '</h2><p class="small muted">Pilih game untuk melihat semua produk yang sedang dijual, dari termurah.</p>';
+      h += '<h2>Daftar harga per game ' + chip('FAKTA', catProv) + '</h2><p class="small muted">Pilih game untuk melihat semua produk valid yang sedang dijual, dari termurah.</p>';
       h += '<div class="seg" id="gamesel">' + uids.filter(function (u) { return (cat.games || {})[String(u)]; }).map(function (u) {
         return '<button data-g="' + u + '" class="' + (String(S.selGame) === String(u) ? 'on' : '') + '">' + esc((game(u).name || String(u)).slice(0, 28)) + '</button>';
       }).join('') + '</div>';
       var gsel = S.selGame && (cat.games || {})[String(S.selGame)];
       if (gsel) {
         var rows = gsel.rows.filter(function (r) { return r.for_sale; }).sort(function (a, b) { return a.price - b.price; });
+        var filteredRows = gsel.rows.filter(function (r) { return r.filtered_reason === 'dummy_or_outlier' || r.filtered_reason === 'unpriced'; });
         var truncNote = (gsel.passes_truncated || gsel.products_truncated) ? ' <span class="badge lv-Rendah">Terpotong (>500 item di API)</span>' : '';
         h += '<p class="small muted">Diambil: ' + esc(fmtTime(gsel.fetched_at)) + truncNote + '</p>';
         h += '<div class="tablewrap"><table><thead><tr><th>Produk</th><th>Jenis</th><th>Kelas</th><th>Harga dasar (R$)</th></tr></thead><tbody>' + rows.map(function (r) {
-          return '<tr><td>' + esc(r.name) + '</td><td>' + (r.kind === 'pass' ? 'Game pass' : 'Developer product') + '</td><td>' + esc(L.class_labels[r.cls] || r.cls) + '</td><td>' + nf(r.price) + '</td></tr>';
-        }).join('') + '</tbody></table></div><p class="small muted">' + gsel.n_pass + ' game pass dan ' + gsel.n_product + ' developer product tercatat, termasuk yang tidak dijual.</p>';
+          return '<tr><td>' + esc(r.name) + (r.gift ? ' <span class="pill">Gift</span>' : '') + '</td><td>' + (r.kind === 'pass' ? 'Game pass' : 'Developer product') + '</td><td>' + esc(L.class_labels[r.cls] || r.cls) + '</td><td>' + nf(r.price) + '</td></tr>';
+        }).join('') + '</tbody></table></div><p class="small muted">' + gsel.n_pass + ' game pass dan ' + gsel.n_product + ' developer product tercatat (' + rows.length + ' valid dijual, ' + filteredRows.length + ' dummy/iklan/kosong disaring dari median).</p>';
+        if (filteredRows.length) {
+          h += '<details class="small"><summary>Lihat ' + filteredRows.length + ' item disaring (iklan/tes/≥50rb R$/kosong)</summary><ul class="list">' +
+            filteredRows.slice(0, 30).map(function (r) { return '<li>' + esc(r.name) + ' (' + nf(r.price) + ' R$ — ' + esc(r.filtered_reason) + ')</li>'; }).join('') + '</ul></details>';
+        }
       }
       var lp = [];
       try { lp = JSON.parse(localStorage.getItem('ri.localprices') || '[]'); } catch (e) { lp = []; }
@@ -592,16 +616,24 @@
     return svg + '<div>' + legend + '</div>';
   }
   function pageMinggu() {
-    var L = S.latest, k = curKey();
-    var h = '<h1>Minggu Ini</h1><p class="muted">Hanya hal yang bisa mengubah tindakan. Maksimal 5.</p>';
+    var L = S.latest;
+    var h = '<h1>Minggu Ini</h1><p class="muted">Ringkasan perubahan Indonesia (HP standar) dan pantauan live global. Maksimal 5 peringatan.</p>';
     if (!L.alerts.length) h += '<div class="card">Tidak ada perubahan penting saat ini.</div>';
     L.alerts.forEach(function (a) {
       h += '<div class="alert ' + esc(a.level) + '"><b>' + esc(a.title) + '</b> ' + chip(a.label, a.uid ? provChart(L.default_key, ['top-earning'], { title: 'Sumber peringatan' }) : { title: 'Kualitas data', lines: ['Dihitung dari waktu snapshot terakhir.'] }) +
         '<div class="small">' + esc(a.detail) + (a.uid ? ' ' + gameLink(a.uid) : '') + '</div><div class="act">→ ' + esc(a.action) + '</div></div>';
     });
-    var overOk = !L.overindex_ok || L.overindex_ok[S.device] !== false;
-    var over = ((L.overindex || {})[S.device] || []).filter(function (r) { return r.all_rank == null; }).slice(0, 12);
-    h += '<h2>Laku di Indonesia, tidak masuk 200 besar global ' + chip('HITUNGAN', provChart('id|' + S.device, ['top-earning'], { title: 'Perbandingan Top Earning Indonesia vs global', formula: 'Game di Top Earning Indonesia 1–100 yang tidak ada di Top Earning global 1–200 (perangkat sama).', links: chartLinks('id|' + S.device, ['top-earning']).concat(chartLinks('all|' + S.device, ['top-earning'])) })) + '</h2>';
+    var dev = S.device || 'high_end_phone';
+    var overOk = !L.overindex_ok || L.overindex_ok[dev] !== false;
+    var over = ((L.overindex || {})[dev] || []).filter(function (r) { return r.all_rank == null; }).slice(0, 12);
+    var devOpts = (L.devices || []).map(function (d) { return '<button data-mdev="' + d[0] + '" class="' + (dev === d[0] ? 'on' : '') + '">' + esc(d[1]) + '</button>'; }).join('');
+    h += '<h2>Laku di Indonesia (' + esc(dName(dev)) + '), tidak masuk 200 besar global ' + chip('HITUNGAN', provChart('id|' + dev, ['top-earning'], { title: 'Perbandingan Top Earning Indonesia vs global', formula: 'Game organik di Top Earning Indonesia 1–100 yang tidak ada di Top Earning global 1–200 (perangkat sama).', links: chartLinks('id|' + dev, ['top-earning']).concat(chartLinks('all|' + dev, ['top-earning'])) })) + '</h2>';
+    if (devOpts) h += '<div class="seg noprint" id="mdev">' + devOpts + '</div>';
+    setTimeout(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#mdev button'), function (b) {
+        b.onclick = function () { S.device = b.getAttribute('data-mdev'); localStorage.setItem('ri.device', S.device); var fd = $('#f-device'); if (fd) fd.value = S.device; render(true); };
+      });
+    }, 0);
     h += over.length ? '<div class="tablewrap"><table><thead><tr><th>Game</th><th>Peringkat Indonesia</th><th>Genre</th><th>Umur (hari)</th></tr></thead><tbody>' + over.map(function (r) {
       var g = game(r.uid);
       return '<tr><td>' + gameLink(r.uid) + '</td><td>' + r.id_rank + '</td><td>' + esc(g.l2 ? g.l1 + SEP + g.l2 : g.l1) + '</td><td>' + nf(g.age_days) + '</td></tr>';
@@ -642,10 +674,14 @@
   function pageGameKita() {
     var L = S.latest, fx = (L.fx && L.fx.idr_per_usd) || ((factById('jisdor_fallback') || {}).value) || 0;
     var stored = localStorage.getItem('ri.ourgame');
+    var parsedStored = null, storedErr = false;
+    if (stored) {
+      try { parsedStored = JSON.parse(stored); } catch (e) { storedErr = true; }
+    }
     var h = '<h1>Game Kita</h1><p class="muted">Belum ada game yang rilis. Setelah rilis, salin angka dari Creator Analytics ke template CSV di bawah. File diproses hanya di browser ini dan tidak pernah diunggah ke repo publik.</p>';
     h += '<div class="card noprint"><p><button class="btn ghost" id="tpl">Unduh template CSV</button> <label class="btn ghost" style="display:inline-block">Impor CSV <input type="file" id="csv" accept=".csv,text/csv" hidden></label> ' +
       (stored ? '<button class="btn ghost" id="clr">Hapus data tersimpan</button>' : '') + '</p></div>';
-    h += '<div id="ourgame">' + (stored ? ourGameView(JSON.parse(stored)) : '<p class="muted">Belum ada data game.</p>') + '</div>';
+    h += '<div id="ourgame">' + (storedErr ? '<p class="muted">Data tersimpan rusak dan tidak dapat dibaca. Klik Hapus data tersimpan lalu impor ulang.</p>' : (parsedStored ? ourGameView(parsedStored) : '<p class="muted">Belum ada data game.</p>')) + '</div>';
     h += '<h2>Kalkulator pendapatan ' + estChip('Kalkulator', ['Semua input perilaku (DAU, persen pembayar, belanja per pembayar, biaya) adalah asumsi. Bagian kreator 70%, tarif DevEx, dan kurs JISDOR adalah FAKTA.']) + '</h2>';
     h += '<div class="card"><div class="fields">' +
       '<label>DAU rata-rata<input class="calc" id="c-dau" type="number" min="0" value="1000"></label>' +
@@ -672,34 +708,81 @@
         '</tbody></table></div>' : '<p class="small muted">Belum ada catatan uji prototipe.</p>') + '</div>';
     return h;
   }
+  function splitCSVLine(line, delim) {
+    var out = [], cur = '', inQ = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === delim && !inQ) {
+        out.push(cur.trim()); cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
   function parseCSV(text) {
-    var lines = text.replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
-    if (!lines.length) return [];
-    var head = lines[0].split(',').map(function (x) { return x.trim().toLowerCase(); });
-    return lines.slice(1).map(function (l) {
-      var cells = l.split(','), row = {};
-      head.forEach(function (hname, i) { var v = (cells[i] || '').trim(); row[hname] = hname === 'tanggal' ? v : (v === '' ? null : Number(v.replace('%', ''))); });
+    var lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
+    if (!lines.length) return { rows: [], warnings: [] };
+    var delim = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+    var head = splitCSVLine(lines[0], delim).map(function (x) { return x.toLowerCase(); });
+    var warnings = [], badCells = 0;
+    var rows = lines.slice(1).map(function (l) {
+      var cells = splitCSVLine(l, delim), row = {};
+      head.forEach(function (hname, i) {
+        var v = (cells[i] || '').trim();
+        if (hname === 'tanggal') { row[hname] = v; return; }
+        if (v === '') { row[hname] = null; return; }
+        var cleaned = v.replace('%', '').trim();
+        if (delim === ';') cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+        var num = Number(cleaned);
+        if (isNaN(num)) { badCells++; row[hname] = null; } else row[hname] = num;
+      });
       return row;
     }).filter(function (r) { return r.tanggal; });
+    if (badCells) warnings.push(badCells + ' sel angka gagal dibaca dan diabaikan.');
+    return { rows: rows, warnings: warnings };
   }
-  function ourGameView(rows) {
-    if (!rows.length) return '<p class="muted">CSV kosong.</p>';
-    rows.sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
-    var last7 = rows.slice(-7);
+  function ourGameView(parsed) {
+    var rows = Array.isArray(parsed) ? parsed : ((parsed && parsed.rows) || []);
+    var warnings = (!Array.isArray(parsed) && parsed && parsed.warnings) ? parsed.warnings : [];
+    if (!rows.length) return '<p class="muted">CSV kosong atau kolom tanggal tidak ditemukan.</p>';
+    var byDate = {};
+    rows.forEach(function (r) { if (r.tanggal) byDate[r.tanggal] = r; });
+    var uniq = Object.keys(byDate).sort().map(function (d) { return byDate[d]; });
+    var last7 = uniq.slice(-7);
     var avg = function (f) { var v = last7.map(function (r) { return r[f]; }).filter(function (x) { return x != null && !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; };
-    var dau = avg('dau'), d1 = avg('retensi_d1_persen'), d7 = avg('retensi_d7_persen'), payers = avg('pembayar'), robux = avg('robux_diperoleh');
+    var wavg = function (f, wField) {
+      var num = 0, den = 0;
+      last7.forEach(function (r) {
+        var v = r[f], w = r[wField];
+        if (v != null && !isNaN(v) && w != null && !isNaN(w) && w > 0) { num += v * w; den += w; }
+      });
+      return den > 0 ? { val: num / den, weighted: true } : { val: avg(f), weighted: false };
+    };
+    var dau = avg('dau'), newU = avg('pengguna_baru'), sess = wavg('menit_sesi_rata2', 'dau');
+    var d1Obj = wavg('retensi_d1_persen', 'pengguna_baru'), d7Obj = wavg('retensi_d7_persen', 'pengguna_baru');
+    var d1 = d1Obj.val, d7 = d7Obj.val, payers = avg('pembayar'), robux = avg('robux_diperoleh');
     var conv = dau && payers != null ? payers / dau : null, arpdau = dau && robux != null ? robux / dau : null;
     var row = function (name, val, target, ok, label, prov) {
       return '<tr><td>' + name + ' ' + chip(label, prov) + '</td><td>' + val + '</td><td>' + target + '</td><td>' + (ok == null ? '–' : (ok ? '<span class="badge lv-Tinggi">tercapai</span>' : '<span class="badge lv-Rendah">belum</span>')) + '</td></tr>';
     };
     var internal = { title: 'Ambang internal', lines: ['Ambang usulan analis untuk game pertama, bukan standar Roblox. Ganti dengan pembanding "similar experiences" di Creator Analytics setelah tersedia.'] };
-    return '<div class="tablewrap"><table><thead><tr><th>KPI (rata-rata 7 hari terakhir)</th><th>Nilai</th><th>Target</th><th>Status</th></tr></thead><tbody>' +
-      row('Pengguna harian (DAU)', nf(dau), '≥5.000 (syarat masuk chart)', dau == null ? null : dau >= 5000, 'FAKTA', provFact('chart_eligibility')) +
-      row('Retensi D1', d1 == null ? '–' : nf(d1, 1) + '%', '≥15%', d1 == null ? null : d1 >= 15, 'BUKAN FAKTA', internal) +
-      row('Retensi D7', d7 == null ? '–' : nf(d7, 1) + '%', '≥5%', d7 == null ? null : d7 >= 5, 'BUKAN FAKTA', internal) +
+    var notes = warnings.slice();
+    if (!d1Obj.weighted && d1 != null) notes.push('Kolom pengguna_baru kosong/nol, sehingga retensi D1/D7 memakai rata-rata tak tertimbang.');
+    return (notes.length ? '<p class="small muted">Catatan impor: ' + esc(notes.join(' ')) + '</p>' : '') +
+      '<div class="tablewrap"><table><thead><tr><th>KPI (rata-rata 7 hari terakhir)</th><th>Nilai</th><th>Target</th><th>Status</th></tr></thead><tbody>' +
+      row('Pengguna harian (DAU)', nf(dau), '≥5.000 DAU (atau 10% teratas DAU / 30 game terbanyak dimainkan)', dau == null ? null : dau >= 5000, 'FAKTA', provFact('chart_eligibility')) +
+      row('Pengguna baru / hari', nf(newU), '–', null, 'HITUNGAN', { title: 'Pengguna baru', formula: 'Rata-rata pengguna_baru 7 hari terakhir.' }) +
+      row('Durasi sesi rata-rata', sess.val == null ? '–' : nf(sess.val, 1) + ' menit', '–', null, 'HITUNGAN', { title: 'Durasi sesi', formula: sess.weighted ? 'Rata-rata tertimbang DAU.' : 'Rata-rata baris.' }) +
+      row('Retensi D1' + (d1Obj.weighted ? ' (tertimbang)' : ''), d1 == null ? '–' : nf(d1, 1) + '%', '≥15%', d1 == null ? null : d1 >= 15, 'BUKAN FAKTA', internal) +
+      row('Retensi D7' + (d7Obj.weighted ? ' (tertimbang)' : ''), d7 == null ? '–' : nf(d7, 1) + '%', '≥5%', d7 == null ? null : d7 >= 5, 'BUKAN FAKTA', internal) +
       row('Konversi pembayar', pct(conv, 2), '–', null, 'HITUNGAN', { title: 'Konversi', formula: 'pembayar ÷ DAU' }) +
       row('Robux per DAU', nf(arpdau, 2), '–', null, 'HITUNGAN', { title: 'Robux per DAU', formula: 'robux_diperoleh ÷ DAU' }) +
-      '</tbody></table></div><p class="small muted">' + rows.length + ' hari data, terakhir ' + esc(rows[rows.length - 1].tanggal) + '.</p>';
+      '</tbody></table></div><p class="small muted">' + uniq.length + ' hari data unik, terakhir ' + esc(uniq[uniq.length - 1].tanggal) + '.</p>';
   }
   function afterGameKita() {
     var tpl = $('#tpl');
@@ -714,7 +797,7 @@
     if (inp) inp.onchange = function () {
       var f = inp.files[0];
       if (!f) return;
-      f.text().then(function (t) { var rows = parseCSV(t); localStorage.setItem('ri.ourgame', JSON.stringify(rows)); render(true); });
+      f.text().then(function (t) { var parsed = parseCSV(t); localStorage.setItem('ri.ourgame', JSON.stringify(parsed)); render(true); });
     };
     var clr = $('#clr');
     if (clr) clr.onclick = function () { localStorage.removeItem('ri.ourgame'); render(true); };
@@ -750,7 +833,8 @@
     var out = $('#c-out');
     if (!out) return;
     out.innerHTML = '<div class="kpis"><div class="kpi"><b>' + nf(earned) + '</b><span>Earned Robux / 30 hari</span></div><div class="kpi"><b>US$' + nf(usd, 2) + '</b><span>Nilai DevEx</span></div><div class="kpi"><b>Rp' + nf(idr) + '</b><span>Sebelum biaya & pajak</span></div><div class="kpi"><b>' + (be == null ? '–' : nf(be)) + '</b><span>DAU titik impas</span></div></div>' +
-      '<p class="small">Rumus: DAU × pembayar% × R$ per pembayar × 30 × bagian kreator × tarif DevEx × kurs. ' + (earned >= 30000 ? 'Saldo 30 hari mencapai contoh ambang 30.000 Earned Robux.' : 'Belum mencapai contoh ambang 30.000 Earned Robux; butuh sekitar ' + (need == null ? '–' : nf(need)) + ' DAU dengan asumsi ini.') + ' ' + factChip('devex_threshold') + '</p>';
+      '<p class="small">Rumus: DAU × pembayar% × R$ per pembayar × 30 × bagian kreator × tarif DevEx × kurs. ' + (earned >= 30000 ? 'Saldo 30 hari mencapai contoh ambang 30.000 Earned Robux.' : 'Belum mencapai contoh ambang 30.000 Earned Robux; butuh sekitar ' + (need == null ? '–' : nf(need)) + ' DAU dengan asumsi ini.') + ' ' + factChip('devex_threshold') + '</p>' +
+      '<p class="small muted">Catatan realisasi Indonesia: harga katalog pembanding adalah harga dasar global; dengan <i>Regional Pricing</i> (diskon hingga 70%, sekitar Rp' + nf(idr * 0.3) + ' s/d Rp' + nf(idr) + '), pakai hasil Audit Harga Lokal HP Indonesia di tab Pembanding untuk mengisi R$ per pembayar. Penghasilan tambahan organik dapat berasal dari Creator Rewards (5 R$/hari per Active Spender). ' + factChip('regional_pricing_limits') + ' ' + factChip('creator_rewards') + '</p>';
   }
 
   /* ---------- 7. Rencana Aksi ---------- */
@@ -781,7 +865,7 @@
       '<li>Pilih genre dan sub-genre yang tepat sejak awal; Roblox memakainya untuk chart per genre dan perubahannya bisa butuh beberapa hari. ' + factChip('genre_sorts') + ' ' + factChip('genre_delay') + '</li>' +
       '<li>Tampilkan harga lewat GetProductInfoAsync. Harga yang ditulis mati di UI tidak ikut harga regional. ' + factChip('hardcoded_price') + ' ' + factChip('regional_pricing') + '</li>' +
       '<li>Uji di HP entry-level; urutan chart dihitung terpisah per perangkat. ' + factChip('chart_filters') + '</li>' +
-      '<li>Target pertama: 5.000 pengguna harian agar bisa masuk chart Top Earning dan Top Revisited. ' + factChip('chart_eligibility') + '</li></ul></div>';
+      '<li>Target pertama: minimal 5.000 pengguna harian (atau 10% teratas DAU / 30 game terbanyak dimainkan) agar bisa masuk chart Top Earning dan Top Revisited. ' + factChip('chart_eligibility') + '</li></ul></div>';
     var internal = estChip('Target internal', ['Ambang usulan analis, bukan standar Roblox. Setelah rilis, ganti dengan pembanding di Creator Analytics.']);
     h += '<div class="card"><h2>6. Target 30 / 60 / 90 hari</h2><table class="left"><tbody>' +
       '<tr><td><b>Hari 30</b></td><td>Prototipe dimainkan 20 pemain uji di HP. ≥70% menyelesaikan aksi inti pertama dalam 3 menit. ' + internal + '</td></tr>' +
@@ -790,7 +874,7 @@
     h += '<div class="card"><h2>7. Kapan berhenti atau ganti arah ' + estChip('Kriteria berhenti', ['Aturan analis untuk membatasi kerugian waktu.']) + '</h2><ul class="list">' +
       '<li>Bila aktivasi &lt;70% setelah dua kali perbaikan petunjuk: sederhanakan aksi inti.</li>' +
       '<li>Bila D1 &lt;10% setelah dua iterasi loop inti dengan ≥500 pemain baru: pindah ke kategori cadangan' + (P.runner_up ? ' (<b>' + esc(P.runner_up) + '</b>)' : '') + '.</li>' +
-      '<li>Bila keyakinan dashboard turun ke Rendah karena kategori pilihan keluar dari 3 besar selama 2 minggu: tinjau ulang sebelum menambah konten.</li></ul></div>';
+      '<li>Bila keyakinan dashboard turun ke Sedang atau Rendah karena kategori pilihan keluar dari 3 besar selama 2 minggu: tinjau ulang sebelum menambah konten.</li></ul></div>';
     h += '<div class="card"><h2>8. Keputusan untuk empat konsep yang ada ' + estChip('Pemetaan konsep', ['Konsep dipetakan ke genre Roblox oleh analis berdasarkan dokumen desain.']) + '</h2><div class="tablewrap"><table><thead><tr><th>Konsep</th><th>Genre</th><th>Peringkat kategori</th><th>Keputusan</th></tr></thead><tbody>' +
       (L.concepts || []).map(function (x) {
         return '<tr><td>' + esc(x.name) + '<div class="small muted">' + esc(x.why_map) + '</div></td><td>' + esc(x.l2) + '</td><td>' + (x.rank ? '#' + x.rank : '–') + '</td><td><b>' + esc(x.verdict) + '</b><div class="small">' + esc(x.reason) + '</div></td></tr>';
@@ -811,13 +895,27 @@
       '<p class="small">Bila satu input berlabel BUKAN FAKTA, hasilnya ikut BUKAN FAKTA.</p></div>';
     if (L.status === 'ok') {
       var q = L.quality || {};
+      var comp = q.completeness || {};
+      var extraH = 0;
+      if (comp.built_at) {
+        var elapsedM = minutesAgo(comp.built_at);
+        if (elapsedM != null && elapsedM > 60) extraH = Math.floor(elapsedM / 60);
+      }
+      var liveExp = (comp.expected || 0) + extraH;
+      var liveComp = liveExp > 0 ? (comp.got || 0) / liveExp : comp.ratio;
+      var compText = pct(comp.ratio) + ' (' + nf(comp.got) + ' dari ' + nf(comp.expected) + ' jam saat build)';
+      if (extraH > 0) compText += ' • perkiraan kini: <b>' + pct(liveComp) + '</b> (' + nf(comp.got) + ' dari ' + nf(liveExp) + ' jam)';
+      var qf = q.quality_flags || {};
+      var qfNote = (qf.short_te_charts && qf.short_te_charts.length ? qf.short_te_charts.length + ' chart Top Earning <100 item; ' : '') +
+        (qf.short_rev_charts && qf.short_rev_charts.length ? qf.short_rev_charts.length + ' chart Top Revisited <50 item' : '');
       h += '<div class="card"><h2>Kualitas data</h2><table class="left"><tbody>' +
-        '<tr><td>Kelengkapan snapshot per jam (14 hari)</td><td>' + pct(q.completeness && q.completeness.ratio) + ' (' + nf(q.completeness && q.completeness.got) + ' dari ' + nf(q.completeness && q.completeness.expected) + ' jam; target ≥95%)</td></tr>' +
+        '<tr><td>Kelengkapan snapshot per jam (14 hari)</td><td>' + compText + '; target ≥95%</td></tr>' +
         '<tr><td>Chart berhasil di snapshot terakhir</td><td>' + nf(q.charts && q.charts.ok) + ' dari ' + nf(q.charts && q.charts.expected) +
-          (q.charts && q.charts.partial && q.charts.partial.length ? ' (' + q.charts.partial.length + ' hanya sebagian halaman)' : '') + '</td></tr>' +
-        '<tr><td>Katalog harga hari ini</td><td>' + (q.catalog ? nf((q.catalog.targets || 0) - (q.catalog.pending || 0)) + ' dari ' + nf(q.catalog.targets) + ' game; tanggal ' + esc(q.catalog.date || '–') + '; dicek lengkap ' + fmtTime(q.catalog.checked_at) + (q.catalog.truncated ? ' (' + q.catalog.truncated + ' terpotong 500 item)' : '') + (q.catalog.failed ? ' (' + q.catalog.failed + ' gagal)' : '') : '–') + '</td></tr>' +
+          (q.charts && q.charts.partial && q.charts.partial.length ? ' (' + q.charts.partial.length + ' hanya sebagian halaman)' : '') +
+          (qfNote ? '<div class="small muted">' + esc(qfNote) + '</div>' : '') + '</td></tr>' +
+        '<tr><td>Katalog harga hari ini</td><td>' + (q.catalog ? nf((q.catalog.targets || 0) - (q.catalog.pending || 0)) + ' dari ' + nf(q.catalog.targets) + ' game; tanggal ' + esc(q.catalog.date || '–') + '; dicek lengkap ' + fmtTime(q.catalog.checked_at) + (q.catalog.truncated ? ' (' + q.catalog.truncated + ' terpotong 500 item)' : '') + (q.catalog.filtered_dummy ? ' (' + nf(q.catalog.filtered_dummy) + ' item dummy/iklan disaring)' : '') + (q.catalog.failed ? ' (' + q.catalog.failed + ' gagal)' : '') : '–') + '</td></tr>' +
         '<tr><td>Game tanpa data detail</td><td>' + nf(q.details && q.details.missing_detail) + ' dari ' + nf(q.details && q.details.games) + '</td></tr>' +
-        '<tr><td>Duplikat / sponsor di chart</td><td>' + nf(q.duplicates) + ' duplikat · ' + nf(q.sponsored || 0) + ' sponsor</td></tr>' +
+        '<tr><td>Duplikat / sponsor di chart</td><td>' + nf(q.duplicates) + ' duplikat · ' + nf(q.sponsored || 0) + ' sponsor (dikeluarkan dari metrik)</td></tr>' +
         '<tr><td>Jeda chart / live</td><td>' + nf(q.lag_hourly_min) + ' / ' + nf(q.lag_live_min) + ' menit</td></tr>' +
         '<tr><td>Ukuran repo data</td><td>' + nf((q.repo_bytes != null ? q.repo_bytes : (q.data_bytes || 0)) / 1048576, 1) + ' MB (checkout aktif ' + nf((q.data_bytes || 0) / 1048576, 1) + ' MB; peringatan di ' + nf((q.data_warn_bytes || 0) / 1048576) + ' MB)</td></tr>' +
         '<tr><td>Galat run terakhir</td><td class="small">' + esc(((q.errors || []).concat(q.run_errors || [])).slice(0, 5).join(' | ') || 'tidak ada') + '</td></tr>' +
@@ -826,7 +924,7 @@
     h += '<h2>Fakta resmi ' + staticChip('FAKTA') + '</h2><p class="small muted">Diperiksa otomatis tiap minggu: link harus hidup dan teks kutipan harus ada di halaman. Terakhir: ' + fmtTime(F.checked_at) + '.</p>';
     h += '<div class="tablewrap"><table class="left"><thead><tr><th>Fakta</th><th>Nilai</th><th>Status</th></tr></thead><tbody>' + ((F.official || {}).facts || []).map(function (f) {
       var st = f.status || {};
-      var badge = st.status === 'ok' ? '<span class="badge lv-Tinggi">terverifikasi</span>' : (st.status === 'gagal' ? '<span class="badge lv-Rendah">gagal</span>' : '<span class="badge lv-Sedang">belum dicek</span>');
+      var badge = st.status === 'ok' ? '<span class="badge lv-Tinggi">terverifikasi</span>' : (st.status === 'gagal' ? '<span class="badge lv-Rendah">gagal</span>' : (st.status === 'tidak_dicek' ? '<span class="badge lv-Sedang">diblokir bot</span>' : '<span class="badge lv-Sedang">belum dicek</span>'));
       return '<tr><td>' + esc(f.title) + ' ' + factChip(f.id) + '<div class="small muted">' + esc(f.used_for || '') + '</div></td><td>' + esc(String(f.value)) + (f.unit ? ' ' + esc(f.unit) : '') + '</td><td>' + badge + '</td></tr>';
     }).join('') + '</tbody></table></div>';
     h += '<h2>Estimasi pihak ketiga ' + staticChip('BUKAN FAKTA') + '</h2><p class="small muted">' + esc((F.estimates || {}).note || '') + '</p>';

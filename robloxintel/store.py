@@ -100,6 +100,29 @@ def save_index(data_dir, index):
     write_json(Path(data_dir) / "index.json", index)
 
 
+def save_live_backup(data_dir, live, tracked):
+    """Simpan cadangan state/live.json.gz & tracked.json di branch data (per jam)."""
+    state_out = Path(data_dir) / "state"
+    changed = False
+    if tracked is not None:
+        p_tracked = state_out / "tracked.json"
+        if read_json(p_tracked, None) != tracked:
+            write_json(p_tracked, tracked, compact=True)
+            changed = True
+    if live is not None:
+        p_live = state_out / "live.json.gz"
+        if read_json_gz(p_live, None) != live:
+            write_json_gz(p_live, live)
+            changed = True
+    return changed
+
+
+def load_live_backup(data_dir):
+    """Muat cadangan live & tracked dari branch data bila cache workflow hilang/usang."""
+    state_in = Path(data_dir) / "state"
+    return read_json_gz(state_in / "live.json.gz", None), read_json(state_in / "tracked.json", None)
+
+
 def dir_size(path):
     total = 0
     for root, dirs, files in os.walk(path):

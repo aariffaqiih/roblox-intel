@@ -51,9 +51,36 @@ class AnalysisIntegrityTest(unittest.TestCase):
             days, "id|high_end_phone", 1, rubric,
             lambda s: scoring.mean_genres(s, "all|high_end_phone", 1),
             "Simulation", "Survival", n=20, seed=7, use_momentum=True,
+            eff_ref_fn=lambda s: scoring.mean_genres(s, "all|high_end_phone", 1),
         )
         self.assertIsNotNone(res)
         self.assertEqual(res["days"], 14)
+
+    def test_seasonal_ramadan_and_aligned_l2_reasons_and_verdicts(self):
+        from datetime import date
+        from robloxintel import rollup
+
+        self.assertIsNotNone(analysis.is_seasonal(date(2026, 3, 20)))
+        self.assertIsNone(analysis.is_seasonal(date(2026, 4, 15)))
+
+        rubric = json.loads((FACTS_DIR / "team_fit.json").read_text(encoding="utf-8"))
+        concepts = json.loads((FACTS_DIR / "concepts.json").read_text(encoding="utf-8"))
+        snap = make_snapshot(T0)
+        res = analysis.build(snap, [], (1, 1), [], rubric, concepts, {}, T0)
+        d = res["decision"]
+        # Hero target is L2 (Simulation › Incremental Simulator) and reasons must cite its L2 fit, not L1 65
+        self.assertTrue(d["level2"]["genre"].startswith("Simulation › "))
+        self.assertIn(d["level2"]["genre"], d["reasons"][0]["text"])
+        self.assertIn("73,8/100", d["reasons"][2]["text"])
+        # While confidence is Rendah, concept verdicts should not claim "Opsi kuat"
+        for v in res["concepts"]:
+            self.assertNotEqual(v["verdict"], "Opsi kuat")
+            self.assertIn("sub_rank", v)
+
+        # Confirm sponsored items are excluded from overindex
+        snap["charts"]["id|high_end_phone|top-earning"]["items"][0].append(True)
+        ov = analysis.overindex(snap, "high_end_phone")
+        self.assertFalse(any(r["uid"] == 101 for r in ov))
 
 
 if __name__ == "__main__":

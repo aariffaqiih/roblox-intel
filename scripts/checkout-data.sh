@@ -18,6 +18,7 @@ if git ls-remote --exit-code --heads "$REPO_URL" data >/dev/null 2>&1; then
   for i in 0 1; do
     dirs+=("catalog/$(date -u -d "$(date -u +%Y-%m-15) -$i month" +%Y-%m)")
   done
+  dirs+=("state")
   git sparse-checkout set "${dirs[@]}"
 else
   echo "Branch data belum ada; membuat baru."

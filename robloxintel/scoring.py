@@ -10,13 +10,15 @@ import math
 import random
 from datetime import timedelta
 
+from .config import BLOCK_BOOTSTRAP_LEN, ROLLUP_MIN_HOURS, ROLLUP_MIN_RATIO
+from .metrics import NO_SUBGENRE
 from .util import parse_date
 
 COMPONENTS = [
     ("uang", "Belanja (porsi berbobot Top Earning)"),
-    ("efisiensi", "Belanja per pemain (selisih peringkat)"),
+    ("efisiensi", "Belanja per pemain (selisih peringkat global)"),
     ("terbuka", "Ruang untuk game baru"),
-    ("tidak_dominan", "Tidak dikuasai segelintir game"),
+    ("tidak_dominan", "Tidak dikuasai segelintir game (1 - HHI_norm)"),
     ("retensi", "Pemain kembali (Top Revisited)"),
     ("momentum", "Momentum"),
     ("lokal", "Selera lokal vs global"),
@@ -55,7 +57,7 @@ def _minmax(values):
     return {k: (0.5 if v is None else (v - lo) / (hi - lo)) for k, v in values.items()}
 
 
-def raw_components(genres, local_ref=None, momentum=None):
+def raw_components(genres, local_ref=None, momentum=None, eff_ref=None):
     """Nilai mentah tiap komponen per kategori (sebelum normalisasi)."""
     out = {}
     for g, m in genres.items():
@@ -68,12 +70,15 @@ def raw_components(genres, local_ref=None, momentum=None):
             ratio = (share / ref_share) if ref_share else (3.0 if share > 0 else 1.0)
             lokal = math.log1p(min(3.0, ratio)) / math.log1p(3.0)
         mom = (momentum or {}).get(g) if momentum is not None else m.get("trend_share")
-        conc = m.get("top3_conc")
+        eff_val = ((eff_ref.get(g) or {}).get("eff_gap")) if eff_ref is not None else m.get("eff_gap")
+        dom = m.get("hhi_norm")
+        if dom is None:
+            dom = m.get("top3_conc")
         out[g] = {
             "uang": share,
-            "efisiensi": m.get("eff_gap"),
+            "efisiensi": eff_val,
             "terbuka": m.get("new_share_s"),
-            "tidak_dominan": None if conc is None else 1.0 - conc,
+            "tidak_dominan": None if dom is None else 1.0 - dom,
             "retensi": m.get("rev_share") or 0.0,
             "momentum": mom,
             "lokal": lokal,
@@ -97,7 +102,11 @@ def opportunity(norm, weights):
 
 
 def eligible(genres, level):
-    return {g: m for g, m in genres.items() if (m.get("te_n100") or 0) >= MIN_N[level]}
+    return {
+        g: m for g, m in genres.items()
+        if (m.get("te_n100") or 0) >= MIN_N[level]
+        and (level != 2 or not g.endswith(NO_SUBGENRE))
+    }
 
 
 def team_fit(rubric, genre_label_value, level):
@@ -124,12 +133,12 @@ def combined(opp, fit):
     return round(math.sqrt(max(0.0, opp) * max(0.0, fit)), 2)
 
 
-def score_all(genres, level, rubric, local_ref=None, momentum=None):
+def score_all(genres, level, rubric, local_ref=None, momentum=None, eff_ref=None):
     """Skor untuk semua kategori yang memenuhi syarat sampel."""
     elig = eligible(genres, level)
     if not elig:
         return {}
-    raw = raw_components(elig, local_ref, momentum)
+    raw = raw_components(elig, local_ref, momentum, eff_ref=eff_ref)
     norm = normalized(raw)
     by_set = {sid: opportunity(norm, ws["w"]) for sid, ws in WEIGHT_SETS.items()}
     out = {}
@@ -177,28 +186,39 @@ def kendall_tau(order_a, order_b):
     return round((conc - disc) / (n * (n - 1) / 2), 4)
 
 
+def is_full_day(r):
+    """Syarat hari penuh: >=18 jam dan >=75% jam yang diharapkan."""
+    if not r or not r.get("hours"):
+        return False
+    exp = r.get("expected") or 24
+    comp = r.get("completeness") if r.get("completeness") is not None else (r["hours"] / exp if exp else 0.0)
+    return r["hours"] >= ROLLUP_MIN_HOURS and comp >= ROLLUP_MIN_RATIO
+
+
 def mean_genres(rollups, key, level):
-    """Rata-rata metrik beberapa rollup harian untuk satu pasar|perangkat."""
+    """Rata-rata tertimbang jam dari rollup harian untuk satu pasar|perangkat."""
     from .metrics import ZERO_FILL, WHEN_PRESENT
 
     days = [r for r in rollups if r and r.get("hours")]
     if not days:
         return {}
-    n = len(days)
+    weights = [max(1, r.get("hours") or 1) for r in days]
+    total_w = sum(weights)
     genres = set()
     for r in days:
         genres.update(((r.get("metrics") or {}).get(str(level)) or {}).get(key, {}).keys())
     out = {}
     for g in genres:
         rows = [((r["metrics"].get(str(level)) or {}).get(key) or {}).get(g) for r in days]
-        present = [x for x in rows if x]
+        present_n = sum(1 for x in rows if x)
         m = {}
         for f in ZERO_FILL:
-            m[f] = round(sum((x or {}).get(f) or 0 for x in rows) / n, 4)
+            m[f] = round(sum(((x or {}).get(f) or 0) * w for x, w in zip(rows, weights)) / total_w, 4)
         for f in WHEN_PRESENT:
-            vals = [x[f] for x in present if x.get(f) is not None]
-            m[f] = round(sum(vals) / len(vals), 4) if vals else None
-        m["days_present"] = len(present)
+            pairs = [(x[f], w) for x, w in zip(rows, weights) if x and x.get(f) is not None]
+            pw = sum(w for _, w in pairs)
+            m[f] = round(sum(v * w for v, w in pairs) / pw, 4) if pw else None
+        m["days_present"] = present_n
         out[g] = m
     return out
 
@@ -215,9 +235,11 @@ def momentum_from_rollups(rollups, key, level):
 
 
 def weekly_groups(rollups):
-    """Kelompokkan rollup ke minggu Senin–Minggu (WIB). Hanya minggu lengkap 7 hari."""
+    """Kelompokkan rollup ke minggu Senin–Minggu (WIB). Hanya minggu lengkap 7 hari penuh."""
     weeks = {}
     for r in rollups:
+        if not is_full_day(r):
+            continue
         d = parse_date(r["date"])
         monday = d - timedelta(days=d.weekday())
         weeks.setdefault(monday, []).append(r)
@@ -225,19 +247,41 @@ def weekly_groups(rollups):
     return full
 
 
-def bootstrap_gap(rollups, key, level, rubric, local_ref_fn, first, second, n=None, seed=7, use_momentum=False):
-    """Block bootstrap per hari: rentang 95% selisih skor gabungan #1 − #2."""
+def _moving_blocks(seq, block_len, target_len, rng):
+    """Ambil blok berurutan dengan panjang `block_len`, jaga urutan waktu dalam tiap blok."""
+    n_seq = len(seq)
+    if n_seq <= 1 or target_len <= 0:
+        return list(seq[:target_len])
+    b = min(block_len, n_seq)
+    max_start = n_seq - b
+    out = []
+    while len(out) < target_len:
+        start = rng.randint(0, max_start) if max_start > 0 else 0
+        out.extend(seq[start : start + b])
+    return out[:target_len]
+
+
+def bootstrap_gap(rollups, key, level, rubric, local_ref_fn, first, second, n=None, seed=7, use_momentum=False, eff_ref_fn=None):
+    """Stratified moving-block bootstrap per hari: rentang 95% selisih skor gabungan #1 − #2."""
     n = n or GATES["bootstrap_n"]
     days = [r for r in rollups if r and r.get("hours")][-GATES["bootstrap_days"]:]
     if len(days) < GATES["bootstrap_min_days"]:
         return None
     rng = random.Random(seed)
     diffs = []
+    stratified = bool(use_momentum and len(days) >= 14)
     for _ in range(n):
-        sample = [days[rng.randrange(len(days))] for _ in days]
+        if stratified:
+            prev_half = _moving_blocks(days[-14:-7], BLOCK_BOOTSTRAP_LEN, 7, rng)
+            recent_half = _moving_blocks(days[-7:], BLOCK_BOOTSTRAP_LEN, 7, rng)
+            sample = prev_half + recent_half
+            mom = momentum_from_rollups(sample, key, level)
+        else:
+            sample = _moving_blocks(days, BLOCK_BOOTSTRAP_LEN, len(days), rng)
+            mom = None
         genres = mean_genres(sample, key, level)
-        mom = momentum_from_rollups(sample, key, level) if (use_momentum and len(sample) >= 14) else None
-        scored = score_all(genres, level, rubric, local_ref_fn(sample), mom)
+        eff_ref = eff_ref_fn(sample) if eff_ref_fn is not None else None
+        scored = score_all(genres, level, rubric, local_ref_fn(sample), mom, eff_ref=eff_ref)
         a = (scored.get(first) or {}).get("combined", {}).get(DEFAULT_SET)
         b = (scored.get(second) or {}).get("combined", {}).get(DEFAULT_SET)
         if a is None or b is None:

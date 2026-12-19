@@ -40,10 +40,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: state
-          key: state-live-${{ github.run_id }}
+          key: ri-state-v2-${{ github.run_id }}
           restore-keys: |
-            state-live-
-            state-
+            ri-state-v2-
 
       - name: Perbarui data live dan bangun situs
         run: |
@@ -55,7 +54,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: state
-          key: state-live-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ri-state-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/upload-pages-artifact@v5
         with:

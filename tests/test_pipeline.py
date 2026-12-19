@@ -95,8 +95,7 @@ class CatalogQueueTest(unittest.TestCase):
             collect.advance_catalog(client, data, index, time.monotonic() + 60, report, out_dir=out)
             self.assertEqual(index["catalog_queue"], [999])
             self.assertEqual(index["catalog_retries"]["999"], 1)
-            self.assertTrue((out / "release_tag.txt").exists())
-            self.assertTrue(list((out / "raw").glob("catalog-2026-12-19-*.json.gz")))
+            self.assertTrue(list((out / "raw" / "raw-2026-12").glob("catalog-2026-12-19-*.json.gz")))
 
             # Exhaust remaining retries (max 2)
             collect.advance_catalog(client, data, index, time.monotonic() + 60, report, out_dir=out)
@@ -143,6 +142,28 @@ class RollupAndLiveTierTest(unittest.TestCase):
             self.assertFalse(report["tiers"]["hourly"])
             self.assertFalse(report["saved"]["index"])
             self.assertTrue((state / "live.json").exists())
+
+    def test_live_backup_restores_after_cache_eviction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, state, out = Path(tmp) / "data", Path(tmp) / "state", Path(tmp) / "out"
+            snap = make_snapshot(T0)
+            store.save_hourly(data, snap)
+            store.save_live_backup(
+                data,
+                {"schema": 1, "t": [iso(T0)], "g": {"101": [100]}, "cat": {"Simulation": [100]}},
+                {"ids": [101], "genre": {"101": "Simulation"}},
+            )
+            live_client = FakeClient([("games.roblox.com", '{"data":[{"id":101,"playing":155}]}')])
+            orig_client = collect.Client
+            collect.Client = lambda *a, **kw: live_client
+            try:
+                report = collect.run(data, state, out, tier_mode="live", now=T0 + timedelta(minutes=5))
+            finally:
+                collect.Client = orig_client
+            self.assertEqual(report["errors"], [])
+            live_obj = read_json(state / "live.json")
+            self.assertEqual(len(live_obj["t"]), 2)
+            self.assertEqual(live_obj["g"]["101"], [100, 155])
 
 
 class PipelineTest(unittest.TestCase):

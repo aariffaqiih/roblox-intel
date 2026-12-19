@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from . import metrics
-from .config import all_keys
+from .config import ROLLUP_MIN_HOURS, ROLLUP_MIN_RATIO, all_keys
 from .store import load_hourly, load_rollup
 from .util import hour_bucket, parse_iso, utcnow, wib_date, wib_day_utc_hours
 
@@ -42,11 +42,15 @@ def build(day, snaps, first_hour_dt=None, now=None):
                 g = (s.get("games") or {}).get(str(uid)) or {}
                 meta[str(uid)] = [g.get("name") or "", g.get("l1") or "", g.get("l2") or ""]
         games[key] = {str(uid): [round(a[0] / a[1], 2), a[1]] for uid, a in acc.items()}
+    exp = expected_hours(day, first_hour_dt, now)
+    comp = round(len(snaps) / exp, 4) if exp else 0.0
     return {
         "schema": 1,
         "date": day.isoformat(),
         "hours": len(snaps),
-        "expected": expected_hours(day, first_hour_dt, now),
+        "expected": exp,
+        "completeness": comp,
+        "full_day": len(snaps) >= ROLLUP_MIN_HOURS and comp >= ROLLUP_MIN_RATIO,
         "hour_list": [s["hour"] for s in snaps],
         "metrics": out_metrics,
         "games": games,

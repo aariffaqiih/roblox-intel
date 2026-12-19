@@ -78,6 +78,17 @@ class ComputeTest(unittest.TestCase):
         self.assertEqual(avg["genres"]["Simulation"]["best_rank"], 1)
         self.assertEqual(avg["genres"]["Simulation"]["hours_present"], 1)
 
+    def test_excludes_sponsored_and_computes_hhi_norm(self):
+        snap = tiny_snapshot()
+        # Mark game #1 (Simulation) as sponsored
+        snap["charts"]["id|high_end_phone|top-earning"]["items"][0].append(True)
+        res = metrics.compute(snap, "id|high_end_phone", 1)
+        self.assertEqual(res["sponsored_excluded"], 1)
+        self.assertEqual(res["n_te"], 3)
+        self.assertEqual(res["genres"]["Simulation"]["te_n100"], 1)
+        self.assertEqual(res["genres"]["Simulation"]["hhi_norm"], 1.0)
+        self.assertNotIn(1, metrics.te_ranks(snap, "id|high_end_phone"))
+
 
 class TimeTest(unittest.TestCase):
     def test_parse_iso_variants(self):

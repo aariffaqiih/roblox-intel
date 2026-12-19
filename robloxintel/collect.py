@@ -151,6 +151,9 @@ def collect_hourly(client, now, repo):
         games[str(uid)] = g
 
     hour = hour_bucket(now)
+    short_te = [k for k, c in charts.items() if k.endswith("|top-earning") and len(c.get("items") or []) < 100]
+    short_rev = [k for k, c in charts.items() if k.endswith("|top-revisited") and len(c.get("items") or []) < 50]
+    missing_det = sum(1 for g in games.values() if g.get("missing_detail"))
     snap = {
         "schema": 1,
         "at": iso(now),
@@ -159,6 +162,11 @@ def collect_hourly(client, now, repo):
         "games": games,
         "expected_charts": len(jobs),
         "errors": errors,
+        "quality_flags": {
+            "short_te_charts": short_te,
+            "short_rev_charts": short_rev,
+            "missing_detail": missing_det,
+        },
         "archive": archive_url(repo, hour),
     }
     bundle = {"hour": hour, "collected_at": iso(now), "responses": raw}
@@ -250,14 +258,12 @@ def advance_catalog(client, data_dir, index, deadline, report, out_dir=None):
     srcs = dict(prev.get("sources") or {})
     srcs.update(sources)
     if out_dir is not None and raw_entries:
-        raw_dir = Path(out_dir) / "raw"
+        cat_tag = release_tag(parse_iso(day + "T00:00:00Z"))
+        raw_dir = Path(out_dir) / "raw" / cat_tag
         write_json_gz(
             raw_dir / f"catalog-{day}-{utcnow():%H%M%S}.json.gz",
             {"date": day, "collected_at": iso(utcnow()), "responses": raw_entries},
         )
-        tag_path = Path(out_dir) / "release_tag.txt"
-        if not tag_path.exists():
-            tag_path.write_text(release_tag(parse_iso(day + "T00:00:00Z")), encoding="utf-8")
     content = catalog_hash(games)
     pending_resolved = bool(prev and (prev.get("pending") or 0) > 0 and not remaining)
     if content != prev.get("content_sha256") or pending_resolved or (not prev and bool(games)):
@@ -332,12 +338,32 @@ def append_live(live, at, playing, genre_of, tracked, window=LIVE_WINDOW_POINTS)
     return {"schema": 1, "t": t, "g": series, "cat": cats}
 
 
-def collect_live(client, state_dir, snap, now):
+def _sync_state_from_backup(data_dir, state_dir):
+    """Pulihkan state live/tracked dari branch data bila cache kosong atau tertinggal."""
+    live_path = Path(state_dir) / "live.json"
+    tracked_path = Path(state_dir) / "tracked.json"
+    live_local = read_json(live_path, None)
+    tracked_local = read_json(tracked_path, None)
+    live_bak, tracked_bak = store.load_live_backup(data_dir)
+    t_loc = (live_local or {}).get("t") or []
+    t_bak = (live_bak or {}).get("t") or []
+    if live_bak and (not t_loc or (t_bak and (t_bak[-1] > t_loc[-1] or (t_bak[-1] == t_loc[-1] and len(t_bak) > len(t_loc))))):
+        write_json(live_path, live_bak, compact=True)
+        if tracked_bak:
+            write_json(tracked_path, tracked_bak, compact=True)
+    elif not tracked_local and tracked_bak:
+        write_json(tracked_path, tracked_bak, compact=True)
+
+
+def collect_live(client, state_dir, snap, now, data_dir=None):
+    if data_dir is not None:
+        _sync_state_from_backup(data_dir, state_dir)
     tracked_path = Path(state_dir) / "tracked.json"
     tracked = read_json(tracked_path, None)
     if snap is not None:
-        tracked = {"ids": tracked_ids(snap),
-                   "genre": {str(u): (snap["games"].get(str(u)) or {}).get("l1") or "" for u in tracked_ids(snap)}}
+        ids_snap = tracked_ids(snap)
+        tracked = {"ids": ids_snap,
+                   "genre": {str(u): (snap["games"].get(str(u)) or {}).get("l1") or "" for u in ids_snap}}
         write_json(tracked_path, tracked, compact=True)
     if not tracked or not tracked.get("ids"):
         return None, ["live: belum ada daftar game yang dipantau"]
@@ -377,9 +403,9 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         saved = store.save_hourly(data_dir, snap)
         report["saved"]["hourly"] = saved
         if saved:
-            raw_dir = out_dir / "raw"
+            hr_tag = release_tag(parse_iso(snap["hour"] + ":00:00Z"))
+            raw_dir = out_dir / "raw" / hr_tag
             write_json_gz(raw_dir / raw_asset_name(snap["hour"]), bundle)
-            (out_dir / "release_tag.txt").write_text(release_tag(parse_iso(snap["hour"] + ":00:00Z")), encoding="utf-8")
         index["last_hourly"] = snap["hour"]
         index.setdefault("first_hour", snap["hour"])
         index["hours_saved"] = int(index.get("hours_saved") or 0) + (1 if saved else 0)
@@ -419,10 +445,18 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         snap_for_live = snap
         if snap_for_live is None and not (state_dir / "tracked.json").exists():
             snap_for_live = store.latest_hourly(data_dir)
-        live, errs = collect_live(client, state_dir, snap_for_live, now)
+        live, errs = collect_live(client, state_dir, snap_for_live, now, data_dir=data_dir)
         report["errors"].extend(errs)
         if live:
             index["last_live"] = live["t"][-1]
+    else:
+        _sync_state_from_backup(data_dir, state_dir)
+
+    if tier_mode != "live":
+        live_obj = read_json(state_dir / "live.json", None)
+        tracked_obj = read_json(state_dir / "tracked.json", None)
+        if store.save_live_backup(data_dir, live_obj, tracked_obj):
+            report["saved"]["state_backup"] = True
 
     index["schema"] = 1
     index["last_run"] = iso(now)

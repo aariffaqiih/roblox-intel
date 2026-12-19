@@ -12,7 +12,7 @@ from .config import (
 from .util import days_between, iso, parse_iso, read_json, utcnow, write_json
 
 SCORE_FORMULAS = {
-    "opp": "Skor Peluang (0–100) = Σ(bobot × komponen ternormalisasi) ÷ Σ bobot × 100. Setiap komponen dinormalisasi min–maks di antara kategori yang memenuhi syarat sampel. Bobot dipilih analis (BUKAN FAKTA).",
+    "opp": "Skor Peluang (0–100) = Σ(bobot × komponen ternormalisasi) ÷ Σ bobot × 100. Efisiensi memakai selisih peringkat pasar global (all); dominasi memakai 1 − HHI_norm; normalisasi Level-2 mengecualikan (tanpa sub-genre). Bobot dipilih analis (BUKAN FAKTA).",
     "fit": "Kecocokan Tim (0–100) dari rubrik tertulis: rata-rata berbobot 5 kriteria bernilai 1–5, lalu (nilai − 1) ÷ 4 × 100. Rubrik adalah penilaian analis (BUKAN FAKTA).",
     "combined": "Skor Gabungan = √(Skor Peluang × Kecocokan Tim). Rata-rata geometrik: kategori yang lemah di salah satu sisi ikut turun.",
     "lokal": "Selera lokal = log(1 + min(3, porsi berbobot pasar ÷ porsi berbobot global)) ÷ log(4).",
@@ -23,23 +23,29 @@ SCORE_FORMULAS = {
 def _game_table(snap, now):
     games = snap.get("games") or {}
     ranks = {}
-    ccu = {}
+    chart_ccu = {}
     sponsored = set()
     for key in all_keys():
         for uid, r in metrics.te_ranks(snap, key, 200).items():
             ranks.setdefault(str(uid), {})[key] = r
     votes = {}
-    for chart in (snap.get("charts") or {}).values():
+    charts = snap.get("charts") or {}
+    ordered_keys = sorted(charts, key=lambda k: (0 if k.startswith(DEFAULT_KEY + "|") else 1, k))
+    for k in ordered_keys:
+        chart = charts[k]
         for item in chart.get("items") or []:
             uid, c, up, down = item[0], item[1], item[2], item[3]
-            ccu[str(uid)] = c
-            if up is not None:
-                votes[str(uid)] = (up, down)
+            sid = str(uid)
+            if sid not in chart_ccu and c is not None:
+                chart_ccu[sid] = c
+            if up is not None and sid not in votes:
+                votes[sid] = (up, down)
             if len(item) > 4 and item[4]:
-                sponsored.add(str(uid))
+                sponsored.add(sid)
     out = {}
     for uid, g in games.items():
         up, down = votes.get(uid, (None, None))
+        ccu_val = g.get("playing") if g.get("playing") is not None else chart_ccu.get(uid)
         out[uid] = {
             "name": (g.get("name") or "").strip(),
             "place": g.get("place"),
@@ -55,7 +61,7 @@ def _game_table(snap, now):
             "upd_days": round(days_between(now, parse_iso(g.get("updated"))) or 0, 1) if g.get("updated") else None,
             "visits": g.get("visits"),
             "fav": g.get("fav"),
-            "ccu": ccu.get(uid),
+            "ccu": ccu_val,
             "like": round(up / (up + down), 4) if up is not None and down is not None and (up + down) else None,
             "ranks": ranks.get(uid, {}),
             "sponsored": uid in sponsored,
@@ -97,7 +103,7 @@ def _context_charts(snap):
     return out
 
 
-def _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs=None):
+def _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs=None, summaries=None):
     charts = snap.get("charts") or {}
     expected = snap.get("expected_charts") or len(charts)
     chart_ids = {item[0] for c in charts.values() for item in c.get("items") or []}
@@ -113,12 +119,16 @@ def _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs=
     cat0 = catalogs[0] if catalogs else None
     cat_games = (cat0 or {}).get("games") or {}
     truncated_cat = sum(1 for g in cat_games.values() if g.get("passes_truncated") or g.get("products_truncated"))
+    filtered_dummy = sum(s.get("n_filtered_dummy", 0) for s in (summaries or {}).values())
     sponsored_n = sum(1 for c in charts.values() for it in (c.get("items") or []) if len(it) > 4 and it[4])
     return {
-        "completeness": {"got": got, "expected": exp, "ratio": round(got / exp, 4) if exp else None, "target": 0.95},
+        "completeness": {"got": got, "expected": exp, "ratio": round(got / exp, 4) if exp else None, "target": 0.95,
+                         "first_hour": index.get("first_hour"), "built_at": iso(now)},
         "charts": {"ok": len(charts), "expected": expected, "partial": partial},
+        "quality_flags": snap.get("quality_flags") or {},
         "catalog": {"targets": index.get("catalog_targets"), "pending": len(index.get("catalog_queue") or []),
                     "failed": len(index.get("catalog_failed") or []), "truncated": truncated_cat,
+                    "filtered_dummy": filtered_dummy,
                     "date": (cat0 or {}).get("date"), "checked_at": index.get("catalog_checked_at")},
         "details": {"games": len(chart_ids), "missing_detail": missing_detail},
         "duplicates": sum(c.get("duplicates", 0) for c in charts.values()),
@@ -220,6 +230,8 @@ def build(data_dir, state_dir, site_out, repo, now=None):
     snap = store.latest_hourly(data_dir)
     health = read_json(state_dir / "last_run.json", {})
     live = read_json(state_dir / "live.json", None)
+    if live is None:
+        live, _ = store.load_live_backup(data_dir)
     facts = _facts(read_json(data_dir / "facts_status.json", {}))
     freshness = {k: index.get(k) for k in ("first_hour", "last_hourly", "last_live", "last_catalog", "last_run", "hours_saved")}
     if live and live.get("t"):
@@ -287,7 +299,7 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         "overindex_ok": result["overindex_ok"],
         "l2_coverage": result["l2_coverage"],
         "games": games,
-        "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs),
+        "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs, result["summaries"]),
         "class_labels": CLASS_LABELS,
     })
     write_json(out / "latest.json", latest, compact=True)
