@@ -98,10 +98,10 @@ def cmd_probe(args):
         chart, _ = fetch_chart(client, "top-earning", country, "high_end_phone", 1)
         lines.append(f"- Top Earning country={country}: appliedFilters = `{chart['applied']}`, {len(chart['items'])} game di halaman 1")
     status, r = try_get(chart_url("top-earning", "id", "high_end_phone"), headers={"Origin": "https://example.github.io"})
-    acao = (r.headers.get("Access-Control-Allow-Origin") if r else None) or "(tidak ada)"
+    acao = (r.headers.get("access-control-allow-origin") if r else None) or "(tidak ada)"
     lines.append(f"- CORS explore-api: Access-Control-Allow-Origin = {acao}")
     status, r = try_get(games_url([7326934954]), headers={"Origin": "https://example.github.io"})
-    acao = (r.headers.get("Access-Control-Allow-Origin") if r else None) or "(tidak ada)"
+    acao = (r.headers.get("access-control-allow-origin") if r else None) or "(tidak ada)"
     lines.append(f"- CORS games API: Access-Control-Allow-Origin = {acao}")
     lines.append("")
     lines.append("Kesimpulan: bila CORS tidak mengizinkan origin GitHub Pages, browser tidak bisa memanggil API Roblox langsung. Dashboard membaca JSON hasil kolektor.")

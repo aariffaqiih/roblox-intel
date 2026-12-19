@@ -10,6 +10,7 @@ from .util import iso, read_json, utcnow, write_json
 
 _TAGS = re.compile(r"<[^>]+>")
 _SPACE = re.compile(r"\s+")
+BLOCKED_STATUS = {401, 403, 429}
 
 
 def _normalize(text):
@@ -32,8 +33,12 @@ def check_one(client, url, contains, pdf=False):
     try:
         resp = client.get(url, headers={"Accept": "*/*"})
     except HttpError as exc:
+        if exc.status in BLOCKED_STATUS:
+            # Situs menolak server otomatis (proteksi bot). Ini bukan bukti faktanya berubah.
+            return {"status": "tidak_dicek", "http": exc.status,
+                    "detail": f"situs menolak pemeriksa otomatis (HTTP {exc.status}); cek manual lewat link"}
         return {"status": "gagal", "http": exc.status, "detail": str(exc)}
-    is_pdf = pdf or resp.headers.get("Content-Type", "").lower().startswith("application/pdf") or resp.body[:4] == b"%PDF"
+    is_pdf = pdf or resp.headers.get("content-type", "").lower().startswith("application/pdf") or resp.body[:4] == b"%PDF"
     if is_pdf:
         text = _pdf_text(resp.body)
         if text is None:

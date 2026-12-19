@@ -17,6 +17,17 @@ USER_AGENT = "roblox-intel/0.1 (+https://github.com/aariffaqiih/roblox-intel; ri
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
+GZIP_MAGIC = b"\x1f\x8b"
+
+
+def decode_body(raw, content_encoding=""):
+    """Buka kompresi gzip. Nama header bisa huruf kecil (mis. dari proxy Envoy),
+    jadi selain membaca header, cek juga 2 byte awal khas gzip."""
+    if "gzip" in (content_encoding or "").lower() or raw[:2] == GZIP_MAGIC:
+        return gzip.decompress(raw)
+    return raw
+
+
 class HttpError(Exception):
     def __init__(self, message, status=None, url=None):
         super().__init__(message)
@@ -79,6 +90,7 @@ class Client:
                 "User-Agent": USER_AGENT,
                 "Accept": "application/json, text/html;q=0.9, */*;q=0.5",
                 "Accept-Encoding": "gzip",
+                "Accept-Language": "en-US,en;q=0.9",
             }
             if headers:
                 req_headers.update(headers)
@@ -87,11 +99,11 @@ class Client:
                 with self._sem:
                     self.calls += 1
                     with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                        body = resp.read()
+                        raw = resp.read()
                         status = resp.status
-                        resp_headers = {k: v for k, v in resp.headers.items()}
-                if resp_headers.get("Content-Encoding", "").lower() == "gzip":
-                    body = gzip.decompress(body)
+                        encoding = resp.headers.get("Content-Encoding") or ""
+                        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                body = decode_body(raw, encoding)
                 return Response(
                     url=url,
                     status=status,
