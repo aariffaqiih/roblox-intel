@@ -1,0 +1,17 @@
+{
+  "last_hourly": "2026-12-19T04",
+  "first_hour": "2026-12-19T04",
+  "hours_saved": 1,
+  "fx": {
+    "date": "2026-12-18",
+    "idr_per_usd": 18423.0,
+    "label_text": "18 Desember 2026",
+    "url": "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/Default.aspx",
+    "fetched_at": "2026-12-19T05:03:07Z",
+    "sha256": "95d28025aabb2cdf47f2af039314ba3a6276574420955e04423d9b36ffeecbe6"
+  },
+  "last_catalog": "2026-12-19",
+  "last_live": "2026-12-19T04:58:27Z",
+  "schema": 1,
+  "last_run": "2026-12-19T04:58:27Z"
+}
