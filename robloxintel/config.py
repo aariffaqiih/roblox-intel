@@ -59,6 +59,16 @@ LIVE_SITE_GAMES = 30
 CATALOG_TOP_N = 50
 CATALOG_PASS_PAGES = 5
 CATALOG_PRODUCT_PAGES = 10
+# Batas waktu satu run (detik sejak run mulai) untuk mengambil katalog. Sisa antrean
+# dilanjutkan run berikutnya, supaya run tetap muat dalam jadwal 5 menit.
+CATALOG_BUDGET_S = 180
+
+# Jeda minimal antarpermintaan per awalan URL (detik). explore-api membalas HTTP 429
+# bila diminta 5 kali per detik dari GitHub Actions (run 19 Des 2026).
+PACE = [
+    ("https://apis.roblox.com/explore-api/", 1.0),
+]
+DEFAULT_PACE_S = 0.2
 HISTORY_DAYS_SITE = 90
 
 # Batas peringatan ukuran branch data (byte).

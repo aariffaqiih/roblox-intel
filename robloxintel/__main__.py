@@ -70,7 +70,7 @@ def cmd_fetch_chart(args):
 def cmd_commit_needed(args):
     report = read_json(Path(args.state) / "last_run.json", {}) or {}
     saved = report.get("saved") or {}
-    need = bool(saved.get("hourly") or saved.get("catalog") or saved.get("rollups"))
+    need = bool(saved.get("hourly") or saved.get("catalog") or saved.get("rollups") or saved.get("catalog_progress"))
     print("true" if need else "false")
     return 0
 

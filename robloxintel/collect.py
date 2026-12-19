@@ -8,18 +8,19 @@ Tier:
 
 import hashlib
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import rollup, store
 from .config import (
-    CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES, CATALOG_TOP_N, DEFAULT_REPO, DEVICES, GLOBAL_SORT_KEY,
-    GLOBAL_SORTS, LIVE_MAX_GAMES, LIVE_WINDOW_POINTS, MARKETS, SORTS, all_keys,
+    CATALOG_BUDGET_S, CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES, CATALOG_TOP_N, DEFAULT_KEY, DEFAULT_REPO, DEVICES,
+    GLOBAL_SORT_KEY, GLOBAL_SORTS, LIVE_MAX_GAMES, LIVE_WINDOW_POINTS, MARKETS, SORTS, all_keys,
 )
 from .net import Client, HttpError
 from .sources import fetch_catalog, fetch_chart, fetch_games, fetch_jisdor
 from .util import (
-    hour_bucket, iso, parse_iso, read_json, utcnow, wib_date, write_json, write_json_gz,
+    hour_bucket, iso, parse_date, parse_iso, read_json, utcnow, wib_date, write_json, write_json_gz,
 )
 
 
@@ -68,7 +69,8 @@ def collect_hourly(client, now, repo):
         except (HttpError, ValueError, json.JSONDecodeError) as exc:
             return key, None, [], f"{key}: {exc}"
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    # explore-api dibatasi oleh jeda per host di Client; 2 worker cukup untuk menutup latensi.
+    with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(run, jobs))
 
     chart_meta = {}
@@ -76,6 +78,8 @@ def collect_hourly(client, now, repo):
         if err:
             errors.append(err)
             continue
+        if chart.get("partial"):
+            errors.append(f"{key}: {chart['partial']}")
         raw.extend(_raw_entry(r) for r in responses)
         seen = set()
         items = []
@@ -95,6 +99,7 @@ def collect_hourly(client, now, repo):
             "applied": chart["applied"],
             "display": chart["display"],
             "duplicates": dups,
+            "partial": chart.get("partial"),
             "items": items,
         }
 
@@ -133,8 +138,10 @@ def collect_hourly(client, now, repo):
 
 
 def catalog_targets(snap, top_n=CATALOG_TOP_N):
+    """Game yang katalognya diambil. Indonesia HP standar didahulukan, lalu pasar lain."""
+    keys = [DEFAULT_KEY] + [k for k in all_keys() if k != DEFAULT_KEY]
     ids = []
-    for key in all_keys():
+    for key in keys:
         chart = (snap.get("charts") or {}).get(f"{key}|top-earning") or {}
         for item in (chart.get("items") or [])[:top_n]:
             if item[0] not in ids:
@@ -142,42 +149,63 @@ def catalog_targets(snap, top_n=CATALOG_TOP_N):
     return ids
 
 
-def collect_daily(client, snap, now):
-    targets = catalog_targets(snap)
-    errors = []
+def catalog_hash(games):
+    return hashlib.sha256(json.dumps(games, sort_keys=True).encode("utf-8")).hexdigest()
 
-    def run(uid):
+
+def collect_catalog_batch(client, uids, deadline):
+    """Ambil katalog sampai batas waktu. Sisa antrean dilanjutkan run berikutnya."""
+
+    def run_one(uid):
+        if time.monotonic() > deadline:
+            return uid, None, [], None, True
         try:
             entry, responses = fetch_catalog(client, uid, CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES)
-            return uid, entry, responses, None
+            return uid, entry, responses, None, False
         except (HttpError, ValueError, json.JSONDecodeError) as exc:
-            return uid, None, [], f"catalog {uid}: {exc}"
+            return uid, None, [], f"catalog {uid}: {exc}", False
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(run, targets))
-    games = {}
-    sources = {}
-    for uid, entry, responses, err in results:
-        if err:
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(run_one, uids))
+    fetched, sources, errors, remaining = {}, {}, [], []
+    for uid, entry, responses, err, skipped in results:
+        if skipped:
+            remaining.append(uid)
+        elif err:
             errors.append(err)
-            continue
-        games[str(uid)] = entry
-        sources[str(uid)] = {"urls": [r.url for r in responses], "fetched_at": responses[0].fetched_at if responses else None}
-    fx, _ = fetch_jisdor(client)
-    if fx is None:
-        errors.append("jisdor: tidak terbaca")
-    content_hash = hashlib.sha256(json.dumps(games, sort_keys=True).encode("utf-8")).hexdigest()
-    return {
-        "schema": 1,
-        "date": wib_date(now).isoformat(),
-        "at": iso(now),
-        "games": games,
-        "sources": sources,
-        "fx": fx,
-        "targets": len(targets),
-        "errors": errors,
-        "content_sha256": content_hash,
-    }
+        else:
+            fetched[str(uid)] = entry
+            sources[str(uid)] = {"urls": [r.url for r in responses],
+                                 "fetched_at": responses[0].fetched_at if responses else None}
+    return fetched, sources, errors, remaining
+
+
+def advance_catalog(client, data_dir, index, deadline, report):
+    """Lanjutkan antrean katalog hari ini dan gabungkan dengan katalog terakhir."""
+    queue = list(index.get("catalog_queue") or [])
+    if not queue:
+        return
+    fetched, sources, errors, remaining = collect_catalog_batch(client, queue, deadline)
+    report["errors"].extend(errors[:20])
+    day = index.get("catalog_day")
+    previous = store.latest_catalogs(data_dir, 1)
+    prev = previous[0] if previous else {}
+    games = dict(prev.get("games") or {})
+    games.update(fetched)
+    srcs = dict(prev.get("sources") or {})
+    srcs.update(sources)
+    content = catalog_hash(games)
+    if content != prev.get("content_sha256"):
+        store.save_catalog(data_dir, parse_date(day), {
+            "schema": 1, "date": day, "at": iso(utcnow()), "games": games, "sources": srcs,
+            "fx": index.get("fx"), "pending": len(remaining), "errors": errors[:20], "content_sha256": content,
+        })
+        report["saved"]["catalog"] = True
+    report["saved"]["catalog_progress"] = len(remaining) != len(queue)
+    report["catalog"] = {"queue": len(queue), "fetched": len(fetched), "errors": len(errors), "remaining": len(remaining)}
+    index["catalog_queue"] = remaining
+    if not remaining:
+        index["catalog_checked_at"] = iso(utcnow())
 
 
 def tracked_ids(snap):
@@ -250,13 +278,14 @@ def collect_live(client, state_dir, snap, now):
     playing = {uid: d.get("playing") for uid, d in details.items()}
     genre_of = {int(k): v for k, v in (tracked.get("genre") or {}).items()}
     live_path = Path(state_dir) / "live.json"
-    live = append_live(read_json(live_path, None), iso(now), playing, genre_of, ids)
+    live = append_live(read_json(live_path, None), iso(utcnow()), playing, genre_of, ids)
     write_json(live_path, live, compact=True)
     return live, []
 
 
 def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, skip_live=False):
     now = now or utcnow()
+    started = time.monotonic()
     data_dir, state_dir, out_dir = Path(data_dir), Path(state_dir), Path(out_dir)
     for p in (data_dir, state_dir, out_dir):
         p.mkdir(parents=True, exist_ok=True)
@@ -292,18 +321,16 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         if base is None:
             report["errors"].append("daily: belum ada snapshot per jam")
         else:
-            catalog = collect_daily(client, base, now)
-            report["errors"].extend(catalog["errors"][:20])
-            previous = store.latest_catalogs(data_dir, 1)
-            prev_hash = previous[0].get("content_sha256") if previous else None
-            if catalog["content_sha256"] != prev_hash or (catalog.get("fx") and not (previous and previous[0].get("fx"))):
-                store.save_catalog(data_dir, wib_date(now), catalog)
-                report["saved"]["catalog"] = True
+            index["catalog_queue"] = catalog_targets(base)
+            index["catalog_targets"] = len(index["catalog_queue"])
+            index["catalog_day"] = wib_date(now).isoformat()
+            index["last_catalog"] = index["catalog_day"]
+            fx, _ = fetch_jisdor(client)
+            if fx:
+                index["fx"] = fx
             else:
-                report["saved"]["catalog"] = False
-            if catalog.get("fx"):
-                index["fx"] = catalog["fx"]
-            index["last_catalog"] = wib_date(now).isoformat()
+                report["errors"].append("jisdor: tidak terbaca")
+    advance_catalog(client, data_dir, index, started + CATALOG_BUDGET_S, report)
 
     if not skip_live:
         if snap is None:

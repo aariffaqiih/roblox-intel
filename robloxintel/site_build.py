@@ -82,11 +82,14 @@ def _quality(snap, index, rollups, today_hours, now, data_dir, health):
     got = sum(r.get("hours") or 0 for r in window) + today_hours[0]
     exp = sum(r.get("expected") or 0 for r in window) + today_hours[1]
     size = store.dir_size(data_dir)
-    last_hourly = parse_iso((index.get("last_hourly") or "") + ":00:00Z") if index.get("last_hourly") else None
+    last_hourly = parse_iso(snap.get("at"))
     last_live = parse_iso(index.get("last_live")) if index.get("last_live") else None
+    partial = [k for k, c in charts.items() if c.get("partial")]
     return {
         "completeness": {"got": got, "expected": exp, "ratio": round(got / exp, 4) if exp else None, "target": 0.95},
-        "charts": {"ok": len(charts), "expected": expected},
+        "charts": {"ok": len(charts), "expected": expected, "partial": partial},
+        "catalog": {"targets": index.get("catalog_targets"), "pending": len(index.get("catalog_queue") or []),
+                    "checked_at": index.get("catalog_checked_at")},
         "details": {"games": len(chart_ids), "missing_detail": missing_detail},
         "duplicates": sum(c.get("duplicates", 0) for c in charts.values()),
         "errors": (snap.get("errors") or [])[:10],
@@ -143,6 +146,33 @@ def _facts(status):
     for e in estimates["estimates"]:
         e["status"] = res.get(e["id"], {"status": "belum_dicek"})
     return {"official": official, "estimates": estimates, "checked_at": (status or {}).get("checked_at")}
+
+
+def _summary(latest):
+    """Ringkasan kecil untuk dicek cepat (dan untuk pemantauan), tanpa memuat latest.json besar."""
+    d = latest.get("decision") or {}
+    q = latest.get("quality") or {}
+    return {
+        "generated_at": latest.get("generated_at"),
+        "snapshot_at": (latest.get("snapshot") or {}).get("at"),
+        "basis": d.get("basis"),
+        "pick": d.get("level1"),
+        "pick_sub": d.get("level2"),
+        "confidence": (d.get("confidence") or {}).get("level"),
+        "gates": [{"id": g["id"], "pass": g["pass"], "value": g["value"]} for g in (d.get("confidence") or {}).get("gates", [])],
+        "ranking": (d.get("ranking") or [])[:8],
+        "sub_ranking": (d.get("sub_ranking") or [])[:8],
+        "reasons": [r["text"] for r in d.get("reasons") or []],
+        "actions": [a["text"] for a in d.get("actions") or []],
+        "shop": [{k: s.get(k) for k in ("label", "kind", "games", "n_games", "median", "p25", "p75", "suggested")}
+                 for s in ((d.get("plan") or {}).get("shop") or [])],
+        "server_size": (d.get("plan") or {}).get("server_size"),
+        "update_days": (d.get("plan") or {}).get("update_days"),
+        "comparables": [(latest["games"].get(str(u)) or {}).get("name") for u in ((d.get("plan") or {}).get("comparables") or [])],
+        "concepts": [{k: c.get(k) for k in ("name", "l2", "rank", "verdict", "reason")} for c in latest.get("concepts") or []],
+        "alerts": [a["title"] for a in latest.get("alerts") or []],
+        "quality": {k: q.get(k) for k in ("completeness", "charts", "catalog", "lag_hourly_min", "lag_live_min", "errors")},
+    }
 
 
 def build(data_dir, state_dir, site_out, repo, now=None):
@@ -216,6 +246,7 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         "concepts": result["concepts"],
         "comparables": result["comparables"],
         "overindex": result["overindex"],
+        "overindex_ok": result["overindex_ok"],
         "games": games,
         "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health),
         "class_labels": CLASS_LABELS,
@@ -223,10 +254,13 @@ def build(data_dir, state_dir, site_out, repo, now=None):
     write_json(out / "latest.json", latest, compact=True)
     hist_keys = [DEFAULT_KEY, "all|high_end_phone", "ph|high_end_phone", "my|high_end_phone", "th|high_end_phone", "vn|high_end_phone", "id|low_end_phone"]
     write_json(out / "history.json", _history(rollups, hist_keys), compact=True)
+    write_json(out / "summary.json", _summary(latest), compact=False)
     cat0 = catalogs[0] if catalogs else None
     write_json(out / "catalog.json", {
         "date": (cat0 or {}).get("date"),
         "at": (cat0 or {}).get("at"),
+        "checked_at": index.get("catalog_checked_at"),
+        "pending": len(index.get("catalog_queue") or []),
         "sources": (cat0 or {}).get("sources", {}),
         "games": result["summaries"],
         "blueprints": result["blueprints"],

@@ -52,8 +52,16 @@ def fetch_chart(client, sort_id, country, device, pages=1):
     items, responses = [], []
     info, applied, display = None, None, None
     token = None
-    for _ in range(pages):
-        resp = client.get(chart_url(sort_id, country, device, token))
+    partial = None
+    for page in range(pages):
+        try:
+            resp = client.get(chart_url(sort_id, country, device, token))
+        except HttpError as exc:
+            if page == 0:
+                raise
+            # Halaman pertama tetap dipakai; kekurangan dicatat sebagai galat kualitas data.
+            partial = f"halaman {page + 1} gagal: {exc}"
+            break
         responses.append(resp)
         body = resp.json()
         layout = body.get("topicLayoutData") or {}
@@ -88,6 +96,7 @@ def fetch_chart(client, sort_id, country, device, pages=1):
         "info": info,
         "applied": applied,
         "items": items,
+        "partial": partial,
     }, responses
 
 

@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 from robloxintel import collect, rollup, site_build, store
 from robloxintel.util import hour_bucket, iso, read_json, wib_date
 
-from .helpers import make_catalog, make_snapshot
+from .helpers import FakeClient, make_catalog, make_snapshot
 
 T0 = datetime(2026, 12, 17, 17, 7, tzinfo=timezone.utc)  # 18 Des 2026 00:07 WIB
 
@@ -47,6 +48,34 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+class CatalogQueueTest(unittest.TestCase):
+    def client(self):
+        return FakeClient([("game-passes", '{"gamePasses":[{"id":1,"displayName":"VIP","price":199,"isForSale":true}],"nextPageToken":""}'),
+                           ("developerproducts", '{"developerProducts":[],"nextPageCursor":null}')])
+
+    def test_deadline_leaves_queue_for_next_run(self):
+        fetched, _, errors, remaining = collect.collect_catalog_batch(self.client(), [1, 2, 3], time.monotonic() - 1)
+        self.assertEqual(fetched, {})
+        self.assertEqual(remaining, [1, 2, 3])
+        self.assertEqual(errors, [])
+
+    def test_advance_merges_and_drains(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            store.save_catalog(data, datetime(2026, 12, 18).date(), make_catalog("2026-12-18"))
+            index = {"catalog_queue": [101, 999], "catalog_day": "2026-12-19", "catalog_targets": 2}
+            report = {"errors": [], "saved": {}}
+            collect.advance_catalog(self.client(), data, index, time.monotonic() + 60, report)
+            self.assertEqual(index["catalog_queue"], [])
+            self.assertIn("catalog_checked_at", index)
+            self.assertTrue(report["saved"]["catalog_progress"])
+            latest = store.latest_catalogs(data, 1)[0]
+            self.assertEqual(latest["date"], "2026-12-19")
+            self.assertEqual(latest["games"]["101"]["passes"], [[1, "VIP", 199, True]])
+            self.assertIn("105", latest["games"])  # dibawa dari katalog sebelumnya
+            self.assertIn("999", latest["games"])
+
+
 class PipelineTest(unittest.TestCase):
     def test_hourly_save_rollup_and_site(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -73,7 +102,7 @@ class PipelineTest(unittest.TestCase):
 
             latest = site_build.build(data, state, site, "owner/repo", now=now)
             self.assertEqual(latest["status"], "ok")
-            for name in ("latest.json", "live.json", "history.json", "catalog.json", "health.json"):
+            for name in ("latest.json", "live.json", "history.json", "catalog.json", "health.json", "summary.json"):
                 self.assertTrue((site / "data" / name).exists(), name)
             self.assertTrue((site / "index.html").exists())
             d = latest["decision"]

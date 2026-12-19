@@ -484,7 +484,7 @@
       PROV.forEach(function (v, key) { if (v._comp) PROV.delete(key); });
       var uids = ((L.comparables[level] || {})[k] || {})[g] || [];
       var bp = (((cat.blueprints || {})[level] || {})[k] || {})[g];
-      var catProv = { _comp: true, title: 'Katalog harga (data resmi)', lines: ['Katalog diambil ' + fmtTime(cat.at) + '. Harga adalah harga dasar global; harga regional aktif bawaan untuk game pass, jadi pemain Indonesia bisa melihat harga lebih rendah.'],
+      var catProv = { _comp: true, title: 'Katalog harga (data resmi)', lines: ['Katalog terakhir berubah ' + fmtTime(cat.at) + '; terakhir dicek lengkap ' + fmtTime(cat.checked_at) + (cat.pending ? ' (' + cat.pending + ' game masih dalam antrean hari ini)' : '') + '. Waktu ambil per game ada di setiap link di bawah.', 'Harga adalah harga dasar global; harga regional aktif bawaan untuk game pass, jadi pemain Indonesia bisa melihat harga lebih rendah.'],
         links: uids.slice(0, 6).reduce(function (acc, u) { return acc.concat((((cat.sources || {})[String(u)] || {}).urls || []).map(function (x) { return { href: x, text: game(u).name + ': ' + x }; })); }, []) };
       var h = gameTable(uids, k);
       h += '<h2>Bahan blueprint toko ' + chip('HITUNGAN', Object.assign({}, catProv, { title: 'Bahan blueprint', formula: 'Untuk setiap kelas produk: porsi game pembanding yang menjual kelas itu, lalu median, kuartil bawah (p25), dan kuartil atas (p75) harga produk yang sedang dijual. Kelas produk ditentukan aturan kata kunci (BUKAN FAKTA).' })) +
@@ -549,12 +549,13 @@
       h += '<div class="alert ' + esc(a.level) + '"><b>' + esc(a.title) + '</b> ' + chip(a.label, a.uid ? provChart(L.default_key, ['top-earning'], { title: 'Sumber peringatan' }) : { title: 'Kualitas data', lines: ['Dihitung dari waktu snapshot terakhir.'] }) +
         '<div class="small">' + esc(a.detail) + (a.uid ? ' ' + gameLink(a.uid) : '') + '</div><div class="act">→ ' + esc(a.action) + '</div></div>';
     });
+    var overOk = !L.overindex_ok || L.overindex_ok[S.device] !== false;
     var over = ((L.overindex || {})[S.device] || []).filter(function (r) { return r.all_rank == null; }).slice(0, 12);
     h += '<h2>Laku di Indonesia, tidak masuk 200 besar global ' + chip('HITUNGAN', provChart('id|' + S.device, ['top-earning'], { title: 'Perbandingan Top Earning Indonesia vs global', formula: 'Game di Top Earning Indonesia 1–100 yang tidak ada di Top Earning global 1–200 (perangkat sama).', links: chartLinks('id|' + S.device, ['top-earning']).concat(chartLinks('all|' + S.device, ['top-earning'])) })) + '</h2>';
     h += over.length ? '<div class="tablewrap"><table><thead><tr><th>Game</th><th>Peringkat Indonesia</th><th>Genre</th><th>Umur (hari)</th></tr></thead><tbody>' + over.map(function (r) {
       var g = game(r.uid);
       return '<tr><td>' + gameLink(r.uid) + '</td><td>' + r.id_rank + '</td><td>' + esc(g.l2 ? g.l1 + SEP + g.l2 : g.l1) + '</td><td>' + nf(g.age_days) + '</td></tr>';
-    }).join('') + '</tbody></table></div>' : '<p class="muted">Tidak ada.</p>';
+    }).join('') + '</tbody></table></div>' : '<p class="muted">' + (overOk ? 'Tidak ada.' : 'Chart Indonesia atau global gagal diambil di snapshot ini, jadi perbandingan ditunda sampai snapshot berikutnya.') + '</p>';
     var live = S.live;
     h += '<h2>Jumlah pemain 48 jam terakhir ' + chip('HITUNGAN', { title: 'Data live', formula: 'Jumlah pemain serentak global per kategori, hanya dari game yang dipantau (Top Earning Indonesia & global, Top Playing Now, Trending Indonesia). Bukan total seluruh kategori.', lines: ['Diambil tiap ±5 menit dari games.roblox.com/v1/games (kolom playing).'], links: [{ href: 'https://games.roblox.com/v1/games?universeIds=7326934954', text: 'Contoh endpoint detail game (FAKTA)' }] }) + '</h2>';
     if (live && live.t && live.t.length) {
@@ -717,7 +718,9 @@
       var q = L.quality || {};
       h += '<div class="card"><h2>Kualitas data</h2><table class="left"><tbody>' +
         '<tr><td>Kelengkapan snapshot per jam (14 hari)</td><td>' + pct(q.completeness && q.completeness.ratio) + ' (' + nf(q.completeness && q.completeness.got) + ' dari ' + nf(q.completeness && q.completeness.expected) + ' jam; target ≥95%)</td></tr>' +
-        '<tr><td>Chart berhasil di snapshot terakhir</td><td>' + nf(q.charts && q.charts.ok) + ' dari ' + nf(q.charts && q.charts.expected) + '</td></tr>' +
+        '<tr><td>Chart berhasil di snapshot terakhir</td><td>' + nf(q.charts && q.charts.ok) + ' dari ' + nf(q.charts && q.charts.expected) +
+          (q.charts && q.charts.partial && q.charts.partial.length ? ' (' + q.charts.partial.length + ' hanya sebagian halaman)' : '') + '</td></tr>' +
+        '<tr><td>Katalog harga hari ini</td><td>' + (q.catalog ? nf((q.catalog.targets || 0) - (q.catalog.pending || 0)) + ' dari ' + nf(q.catalog.targets) + ' game; dicek lengkap ' + fmtTime(q.catalog.checked_at) : '–') + '</td></tr>' +
         '<tr><td>Game tanpa data detail</td><td>' + nf(q.details && q.details.missing_detail) + ' dari ' + nf(q.details && q.details.games) + '</td></tr>' +
         '<tr><td>Duplikat dalam chart</td><td>' + nf(q.duplicates) + '</td></tr>' +
         '<tr><td>Jeda chart / live</td><td>' + nf(q.lag_hourly_min) + ' / ' + nf(q.lag_live_min) + ' menit</td></tr>' +

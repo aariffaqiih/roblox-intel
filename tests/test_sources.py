@@ -1,5 +1,6 @@
 import unittest
 
+from robloxintel.net import HttpError
 from robloxintel.sources import fetch_catalog, fetch_chart, fetch_games, parse_jisdor
 from robloxintel.util import parse_iso
 
@@ -18,6 +19,19 @@ class ChartTest(unittest.TestCase):
         self.assertEqual(chart["items"][0]["l1"], "Simulation")
         self.assertIn("country=id", responses[0].url)
         self.assertIn("pageToken=", responses[1].url)
+
+    def test_keeps_first_page_when_second_fails(self):
+        class Flaky(FakeClient):
+            def get(self, url, headers=None):
+                if "pageToken=" in url:
+                    raise HttpError("HTTP 429 untuk " + url, status=429, url=url)
+                return super().get(url, headers)
+
+        client = Flaky([("get-sort-content", fixture_text("chart_top_earning_id.json"))])
+        chart, responses = fetch_chart(client, "top-earning", "all", "high_end_phone", pages=2)
+        self.assertEqual(len(chart["items"]), 3)
+        self.assertIn("halaman 2 gagal", chart["partial"])
+        self.assertEqual(len(responses), 1)
 
     def test_stops_without_next_token(self):
         client = FakeClient([("get-sort-content", fixture_text("chart_top_earning_id_p2.json"))])

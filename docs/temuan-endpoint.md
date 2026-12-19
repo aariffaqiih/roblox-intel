@@ -14,3 +14,6 @@ File ini akan ditimpa oleh `python -m robloxintel probe` bila dijalankan ulang.
 | `games.roblox.com/v1/games/{id}/game-passes` (endpoint lama) mengembalikan HTTP 404. | – |
 | Halaman JISDOR Bank Indonesia menampilkan tabel tanggal + kurs dalam HTML biasa. | [JISDOR](https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/Default.aspx) |
 | CORS belum diuji dari browser. Dashboard tidak bergantung padanya karena membaca JSON hasil kolektor. | jalankan `probe` |
+| Dari GitHub Actions, API Roblox mengirim isi gzip dengan nama header yang tidak terbaca oleh pencarian peka huruf. Kolektor kini mengenali gzip dari 2 byte awal. | run [50445495820](https://github.com/aariffaqiih/roblox-intel/actions/runs/50445495820) |
+| explore-api membalas HTTP 429 ketika diminta ±5 kali per detik dari GitHub Actions (4 dari 61 chart gagal setelah retry). Kolektor kini memberi jeda 1 detik antarpermintaan ke explore-api. | run [50446162355](https://github.com/aariffaqiih/roblox-intel/actions/runs/50446162355) |
+| `en.help.roblox.com` menolak server GitHub Actions dengan HTTP 403. Fakta DevEx diverifikasi lewat Creator Hub. | run [50445502638](https://github.com/aariffaqiih/roblox-intel/actions/runs/50445502638) |

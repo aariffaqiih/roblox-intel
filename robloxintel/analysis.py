@@ -226,14 +226,20 @@ def price_changes(cat_new, cat_old, uids):
 def build_alerts(ctx):
     alerts = []
     now = ctx["now"]
-    fresh = ctx["freshness"]
-    lag_h = days_between(now, parse_iso((fresh.get("last_hourly") or "") + ":00:00Z")) if fresh.get("last_hourly") else None
-    if lag_h is not None and lag_h * 24 > 2:
+    snap = ctx["snap"]
+    lag_d = days_between(now, parse_iso(snap.get("at")))
+    if lag_d is not None and lag_d * 24 > 2:
         alerts.append({"level": "kualitas", "title": "Data per jam terlambat",
-                       "detail": f"Snapshot terakhir {lag_h * 24:.1f} jam lalu.".replace(".", ","),
+                       "detail": f"Snapshot terakhir {lag_d * 24:.1f} jam lalu.".replace(".", ","),
                        "action": "Buka tab Actions di GitHub. Periksa run terakhir yang gagal atau jadwal yang dimatikan.",
                        "label": L_CALC})
-    snap = ctx["snap"]
+    missing = [k for k in (f"{DEFAULT_KEY}|top-earning", "all|high_end_phone|top-earning")
+               if not metrics.chart_items(snap, k.rsplit("|", 1)[0], "top-earning")]
+    if missing:
+        alerts.append({"level": "kualitas", "title": "Chart utama gagal diambil di snapshot terakhir",
+                       "detail": "Tidak ada data: " + ", ".join(missing) + ". Perbandingan yang memakai chart ini ditunda.",
+                       "action": "Biasanya pulih di run berikutnya. Bila berulang, cek galat di halaman Sumber & Metode.",
+                       "label": L_CALC})
     games = snap.get("games") or {}
     te = metrics.chart_items(snap, DEFAULT_KEY, "top-earning")
     young = []
@@ -273,8 +279,11 @@ def build_alerts(ctx):
 
 
 def overindex(snap, device, top=100):
+    """Peringkat Indonesia vs global. None bila salah satu chart tidak terkumpul."""
     id_rank = metrics.te_ranks(snap, f"id|{device}", top)
     all_rank = metrics.te_ranks(snap, f"all|{device}", 200)
+    if not id_rank or not all_rank:
+        return None
     rows = []
     for uid, r in sorted(id_rank.items(), key=lambda kv: kv[1]):
         rows.append({"uid": uid, "id_rank": r, "all_rank": all_rank.get(uid)})
@@ -390,7 +399,7 @@ def build(snap, rollups_all, today_hours, catalogs, rubric, concepts, freshness,
     cat_new = catalogs[0] if catalogs else None
     cat_old = catalogs[1] if len(catalogs) > 1 else None
     changes = price_changes(cat_new, cat_old, comp_uids)
-    over = [r for r in overindex(snap, "high_end_phone") if r["all_rank"] is None]
+    over = [r for r in (overindex(snap, "high_end_phone") or []) if r["all_rank"] is None]
     over_young = [r for r in over if (days_between(now, parse_iso((games.get(str(r["uid"])) or {}).get("created"))) or 9999) <= 180]
     alerts = build_alerts({"now": now, "freshness": freshness, "snap": snap, "momentum": mom,
                            "price_changes": changes, "overindex": over_young or over})
@@ -404,7 +413,8 @@ def build(snap, rollups_all, today_hours, catalogs, rubric, concepts, freshness,
         "blueprints": bps,
         "summaries": summaries,
         "price_changes": changes,
-        "overindex": {d: overindex(snap, d) for d in ("high_end_phone", "low_end_phone")},
+        "overindex": {d: overindex(snap, d) or [] for d in ("high_end_phone", "low_end_phone")},
+        "overindex_ok": {d: overindex(snap, d) is not None for d in ("high_end_phone", "low_end_phone")},
         "concepts": verdicts,
         "basis": {"use_rollups": use_rollups, "days": [d.isoformat() for d in eval_days], "momentum_from_rollups": use_momentum},
     }
