@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from . import metrics
 from .config import all_keys
-from .store import load_hourly
+from .store import load_hourly, load_rollup
 from .util import hour_bucket, parse_iso, utcnow, wib_date, wib_day_utc_hours
 
 
@@ -63,19 +63,26 @@ def snaps_for_day(data_dir, day):
     return snaps
 
 
-def days_to_close(index, existing, now=None):
-    """Tanggal WIB yang sudah lewat, belum punya rollup, dan file jamnya masih ada di checkout."""
+def days_to_close(index, existing, now=None, data_dir=None):
+    """Tanggal WIB yang sudah lewat dan belum lengkap rollup-nya dalam 7 hari terakhir."""
     now = now or utcnow()
     first = parse_iso((index.get("first_hour") or "") + ":00:00Z") if index.get("first_hour") else None
     if not first:
         return []
     today = wib_date(now)
-    start = max(wib_date(first), today - timedelta(days=2))
+    start = max(wib_date(first), today - timedelta(days=7))
     out = []
     d = start
     while d < today:
-        if d.isoformat() not in existing:
+        iso_d = d.isoformat()
+        if iso_d not in existing:
             out.append(d)
+        elif data_dir is not None:
+            prev = load_rollup(data_dir, iso_d) or {}
+            prev_h = prev.get("hours") or 0
+            prev_exp = prev.get("expected") or 0
+            if prev_h < prev_exp and len(snaps_for_day(data_dir, d)) > prev_h:
+                out.append(d)
         d += timedelta(days=1)
     return out
 

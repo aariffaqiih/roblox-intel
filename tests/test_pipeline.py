@@ -72,8 +72,77 @@ class CatalogQueueTest(unittest.TestCase):
             latest = store.latest_catalogs(data, 1)[0]
             self.assertEqual(latest["date"], "2026-12-19")
             self.assertEqual(latest["games"]["101"]["passes"], [[1, "VIP", 199, True]])
-            self.assertIn("105", latest["games"])  # dibawa dari katalog sebelumnya
+            self.assertNotIn("105", latest["games"])  # tidak mencampur game tanggal kemarin
             self.assertIn("999", latest["games"])
+
+    def test_retries_429_and_writes_raw_tag_without_hourly(self):
+        from robloxintel.net import HttpError
+
+        class Retry429(FakeClient):
+            def get(self, url, headers=None):
+                if "/999/" in url:
+                    raise HttpError("HTTP 429", status=429, url=url)
+                return super().get(url, headers)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data, out = Path(tmp) / "data", Path(tmp) / "out"
+            client = Retry429([
+                ("game-passes", '{"gamePasses":[{"id":1,"displayName":"VIP","price":199,"isForSale":true}],"nextPageToken":""}'),
+                ("developerproducts", '{"developerProducts":[],"nextPageCursor":null}'),
+            ])
+            index = {"catalog_queue": [101, 999], "catalog_day": "2026-12-19", "catalog_targets": 2}
+            report = {"errors": [], "saved": {}}
+            collect.advance_catalog(client, data, index, time.monotonic() + 60, report, out_dir=out)
+            self.assertEqual(index["catalog_queue"], [999])
+            self.assertEqual(index["catalog_retries"]["999"], 1)
+            self.assertTrue((out / "release_tag.txt").exists())
+            self.assertTrue(list((out / "raw").glob("catalog-2026-12-19-*.json.gz")))
+
+            # Exhaust remaining retries (max 2)
+            collect.advance_catalog(client, data, index, time.monotonic() + 60, report, out_dir=out)
+            self.assertEqual(index["catalog_queue"], [999])
+            collect.advance_catalog(client, data, index, time.monotonic() + 60, report, out_dir=out)
+            self.assertEqual(index["catalog_queue"], [])
+            self.assertIn(999, index["catalog_failed"])
+
+
+class RollupAndLiveTierTest(unittest.TestCase):
+    def test_recomputes_incomplete_rollup_within_7_days(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            snap1 = make_snapshot(T0)
+            store.save_hourly(data, snap1)
+            now = T0 + timedelta(days=3)
+            r1 = rollup.build(wib_date(T0), [snap1], T0, now)
+            self.assertEqual(r1["hours"], 1)
+            store.save_rollup(data, r1)
+
+            # Before backfill, 2026-12-18 should not need recompute
+            days_before = rollup.days_to_close({"first_hour": hour_bucket(T0)}, set(store.list_rollups(data)), now, data_dir=data)
+            self.assertNotIn("2026-12-18", [d.isoformat() for d in days_before])
+
+            # Backfill second hour -> 2026-12-18 must be flagged for recompute even 3 days later
+            snap2 = make_snapshot(T0 + timedelta(hours=1))
+            store.save_hourly(data, snap2)
+            days_after = rollup.days_to_close({"first_hour": hour_bucket(T0)}, set(store.list_rollups(data)), now, data_dir=data)
+            self.assertIn("2026-12-18", [d.isoformat() for d in days_after])
+
+    def test_live_tier_does_not_mark_index_dirty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, state, out = Path(tmp) / "data", Path(tmp) / "state", Path(tmp) / "out"
+            snap = make_snapshot(T0)
+            store.save_hourly(data, snap)
+            store.save_index(data, {"schema": 1, "first_hour": snap["hour"], "last_hourly": snap["hour"]})
+            live_client = FakeClient([("games.roblox.com", '{"data":[{"id":101,"playing":123}]}')])
+            orig_client = collect.Client
+            collect.Client = lambda *a, **kw: live_client
+            try:
+                report = collect.run(data, state, out, tier_mode="live", now=T0 + timedelta(minutes=5))
+            finally:
+                collect.Client = orig_client
+            self.assertFalse(report["tiers"]["hourly"])
+            self.assertFalse(report["saved"]["index"])
+            self.assertTrue((state / "live.json").exists())
 
 
 class PipelineTest(unittest.TestCase):

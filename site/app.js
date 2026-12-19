@@ -255,16 +255,20 @@
     if (!D) return '<div class="card"><h1>Belum ada kategori yang memenuhi syarat</h1><p>Butuh minimal ' + L.min_n['1'] + ' game per kategori di Top Earning 1–100.</p></div>';
     var c = D.confidence || { level: 'Rendah', gates: [] };
     var g1 = D.level1, g2 = D.level2, k = D.key;
+    var mainScore = g2 || g1;
     var title = g2 ? g2.genre : g1.genre;
     var h = '<h1>Rekomendasi: buat game ' + esc(title) + '</h1>';
     h += '<p class="muted">Untuk tim 4 vibe coder, pasar ' + esc(keyName(k)) + '. ' + esc(D.basis.note) + '</p>';
     h += '<div class="hero"><div class="sub">Kategori pilihan ' + chip('BUKAN FAKTA', { title: 'Mengapa pilihan berlabel BUKAN FAKTA', formula: L.formulas.combined,
       lines: ['Komponen skor dihitung dari chart resmi (HITUNGAN). Bobot komponen dan rubrik kecocokan tim adalah keputusan analis.', 'Peringkat lengkap ada di bawah dan di halaman Peta Peluang.'] }) + '</div>';
     h += '<div class="big">' + esc(title) + '</div>';
+    if (g2) {
+      h += '<div class="sub" style="margin-top:4px">Genre induk: <b>' + esc(g1.genre) + '</b> (Gabungan ' + nf(g1.combined) + ' · Peluang ' + nf(g1.opp) + ' · Kecocokan ' + nf(g1.fit) + ')</div>';
+    }
     h += '<div class="kpis">' +
-      '<div class="kpi"><b>' + nf(g1.combined) + '</b><span>Skor gabungan /100 ' + chip('BUKAN FAKTA', provScore('combined')) + '</span></div>' +
-      '<div class="kpi"><b>' + nf(g1.opp) + '</b><span>Peluang pasar ' + chip('BUKAN FAKTA', provScore('opp')) + '</span></div>' +
-      '<div class="kpi"><b>' + nf(g1.fit) + '</b><span>Kecocokan tim ' + chip('BUKAN FAKTA', provScore('fit')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.combined) + '</b><span>Skor gabungan /100 ' + chip('BUKAN FAKTA', provScore('combined')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.opp) + '</b><span>Peluang pasar ' + chip('BUKAN FAKTA', provScore('opp')) + '</span></div>' +
+      '<div class="kpi"><b>' + nf(mainScore.fit) + '</b><span>Kecocokan tim ' + chip('BUKAN FAKTA', provScore('fit')) + '</span></div>' +
       '<div class="kpi"><b><span class="badge lv-' + c.level + '">' + c.level + '</span></b><span>Keyakinan ' + chip('BUKAN FAKTA', provGates()) + '</span></div>' +
       '</div></div>';
     h += '<h2>Kenapa</h2><ol class="steps">' + D.reasons.map(function (r) {
@@ -418,7 +422,12 @@
     var subList = Object.keys(subs).filter(function (x) { return x.indexOf(g + SEP) === 0; }).sort(function (a, b) { return (subs[b].te_wshare || 0) - (subs[a].te_wshare || 0); });
     if (subList.length) {
       var sc2 = scores(2, k);
-      h += '<h3>Sub-genre</h3><div class="tablewrap"><table><thead><tr><th>Sub-genre</th><th>Porsi berbobot</th><th>Top Earning 1–100</th><th>≤180 hari</th><th>Gabungan</th></tr></thead><tbody>' + subList.map(function (x) {
+      var cov = ((L.l2_coverage || {})[k] || {})[g];
+      h += '<h3>Sub-genre</h3>';
+      if (cov && cov.ratio > 0.25) {
+        h += '<p class="small muted">Peringatan bias data: <b>' + cov.missing + ' dari ' + cov.total + ' game (' + pct(cov.ratio) + ')</b> kategori ini di Top Earning 1–100 tidak mengisi sub-genre (l2 kosong), sehingga peringkat sub-genre belum mewakili seluruh game teratas.</p>';
+      }
+      h += '<div class="tablewrap"><table><thead><tr><th>Sub-genre</th><th>Porsi berbobot</th><th>Top Earning 1–100</th><th>≤180 hari</th><th>Gabungan</th></tr></thead><tbody>' + subList.map(function (x) {
         var mm = subs[x];
         return '<tr><td>' + esc(x.split(SEP)[1]) + '</td><td>' + pct(mm.te_wshare) + '</td><td>' + nf(mm.te_n100, 1) + '</td><td>' + nf(mm.new180_n, 1) + '</td><td>' + (sc2[x] ? nf(sc2[x].combined.seimbang) : '–') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -484,7 +493,7 @@
       PROV.forEach(function (v, key) { if (v._comp) PROV.delete(key); });
       var uids = ((L.comparables[level] || {})[k] || {})[g] || [];
       var bp = (((cat.blueprints || {})[level] || {})[k] || {})[g];
-      var catProv = { _comp: true, title: 'Katalog harga (data resmi)', lines: ['Katalog terakhir berubah ' + fmtTime(cat.at) + '; terakhir dicek lengkap ' + fmtTime(cat.checked_at) + (cat.pending ? ' (' + cat.pending + ' game masih dalam antrean hari ini)' : '') + '. Waktu ambil per game ada di setiap link di bawah.', 'Harga adalah harga dasar global; harga regional aktif bawaan untuk game pass, jadi pemain Indonesia bisa melihat harga lebih rendah.'],
+      var catProv = { _comp: true, title: 'Katalog harga (data resmi)', lines: ['Tanggal katalog: ' + (cat.date || '–') + ' (diperbarui ' + fmtTime(cat.at) + '; selesai penuh ' + fmtTime(cat.checked_at) + ')' + (cat.pending ? ' — ' + cat.pending + ' game masih dalam antrean hari ini' : '') + (cat.failed ? ' — ' + cat.failed + ' game gagal setelah retry' : '') + '. Waktu ambil per game tercantum di detail masing-masing game.', 'Harga adalah harga dasar global; harga regional aktif bawaan untuk game pass (maks. diskon 70%), jadi pemain Indonesia bisa melihat harga lebih rendah.'],
         links: uids.slice(0, 6).reduce(function (acc, u) { return acc.concat((((cat.sources || {})[String(u)] || {}).urls || []).map(function (x) { return { href: x, text: game(u).name + ': ' + x }; })); }, []) };
       var h = gameTable(uids, k);
       h += '<h2>Bahan blueprint toko ' + chip('HITUNGAN', Object.assign({}, catProv, { title: 'Bahan blueprint', formula: 'Untuk setiap kelas produk: porsi game pembanding yang menjual kelas itu, lalu median, kuartil bawah (p25), dan kuartil atas (p75) harga produk yang sedang dijual. Kelas produk ditentukan aturan kata kunci (BUKAN FAKTA).' })) +
@@ -508,14 +517,55 @@
       var gsel = S.selGame && (cat.games || {})[String(S.selGame)];
       if (gsel) {
         var rows = gsel.rows.filter(function (r) { return r.for_sale; }).sort(function (a, b) { return a.price - b.price; });
+        var truncNote = (gsel.passes_truncated || gsel.products_truncated) ? ' <span class="badge lv-Rendah">Terpotong (>500 item di API)</span>' : '';
+        h += '<p class="small muted">Diambil: ' + esc(fmtTime(gsel.fetched_at)) + truncNote + '</p>';
         h += '<div class="tablewrap"><table><thead><tr><th>Produk</th><th>Jenis</th><th>Kelas</th><th>Harga dasar (R$)</th></tr></thead><tbody>' + rows.map(function (r) {
           return '<tr><td>' + esc(r.name) + '</td><td>' + (r.kind === 'pass' ? 'Game pass' : 'Developer product') + '</td><td>' + esc(L.class_labels[r.cls] || r.cls) + '</td><td>' + nf(r.price) + '</td></tr>';
         }).join('') + '</tbody></table></div><p class="small muted">' + gsel.n_pass + ' game pass dan ' + gsel.n_product + ' developer product tercatat, termasuk yang tidak dijual.</p>';
       }
+      var lp = [];
+      try { lp = JSON.parse(localStorage.getItem('ri.localprices') || '[]'); } catch (e) { lp = []; }
+      h += '<h2>Audit harga lokal HP Indonesia ' + estChip('Audit harga lokal HP Indonesia', ['Data primer yang dicatat tim langsung dari layar HP Android akun Indonesia untuk membandingkan harga dasar API vs harga setelah Regional Pricing. Disimpan lokal di browser ini.']) + ' ' + factChip('regional_pricing_limits') + '</h2>';
+      h += '<div class="card noprint"><div class="fields">' +
+        '<label>Nama game<input id="lp-game" placeholder="mis. 99 Nights"></label>' +
+        '<label>Nama item<input id="lp-item" placeholder="mis. VIP / Revive"></label>' +
+        '<label>Harga API (R$)<input id="lp-base" type="number" min="1"></label>' +
+        '<label>Harga HP ID (R$)<input id="lp-id" type="number" min="1"></label>' +
+        '<label>Catatan<input id="lp-note" placeholder="mis. muncul di menit ke-2"></label>' +
+        '</div><p style="margin-top:8px"><button class="btn" id="lp-add">Simpan observasi</button> ' +
+        (lp.length ? '<button class="btn ghost" id="lp-exp">Ekspor JSON</button> <button class="btn ghost" id="lp-clr">Hapus</button>' : '') + '</p>';
+      if (lp.length) {
+        h += '<div class="tablewrap"><table><thead><tr><th>Game</th><th>Item</th><th>Harga API</th><th>Harga HP ID</th><th>Diskon</th><th>Catatan</th></tr></thead><tbody>' +
+          lp.map(function (r) {
+            var disc = r.base > 0 && r.local != null ? (1 - r.local / r.base) : null;
+            return '<tr><td>' + esc(r.game) + '</td><td>' + esc(r.item) + '</td><td>' + nf(r.base) + ' R$</td><td>' + nf(r.local) + ' R$</td><td>' + pct(disc, 0) + '</td><td class="small">' + esc(r.note || '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } else {
+        h += '<p class="small muted">Belum ada observasi harga HP Indonesia.</p>';
+      }
+      h += '</div>';
       $('#compbody').innerHTML = h;
       Array.prototype.forEach.call(document.querySelectorAll('#gamesel button'), function (b) {
         b.onclick = function () { S.selGame = b.getAttribute('data-g'); drawComp(); };
       });
+      var lpAdd = $('#lp-add');
+      if (lpAdd) lpAdd.onclick = function () {
+        var gm = ($('#lp-game').value || '').trim(), it = ($('#lp-item').value || '').trim();
+        var bs = Number($('#lp-base').value), lc = Number($('#lp-id').value), nt = ($('#lp-note').value || '').trim();
+        if (!gm || !it || !(bs > 0) || !(lc > 0)) return;
+        lp.push({ at: new Date().toISOString().slice(0, 10), game: gm, item: it, base: bs, local: lc, note: nt });
+        localStorage.setItem('ri.localprices', JSON.stringify(lp));
+        drawComp();
+      };
+      var lpExp = $('#lp-exp');
+      if (lpExp) lpExp.onclick = function () {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(lp, null, 2)], { type: 'application/json' }));
+        a.download = 'audit-harga-lokal-id.json';
+        a.click();
+      };
+      var lpClr = $('#lp-clr');
+      if (lpClr) lpClr.onclick = function () { localStorage.removeItem('ri.localprices'); drawComp(); };
     });
   }
 
@@ -571,6 +621,19 @@
     } else {
       h += '<p class="muted">Data live belum ada.</p>';
     }
+    var ctx = L.context_charts || {};
+    var ctxKeys = Object.keys(ctx);
+    if (ctxKeys.length) {
+      h += '<h2>Chart konteks tambahan ' + chip('FAKTA', { title: 'Chart konteks tambahan', lines: ['Diambil dari explore-api Roblox sebagai konteks sosial & paid-access. Tidak dipakai dalam rumus skor kategori.'] }) + '</h2>';
+      ctxKeys.forEach(function (ck) {
+        var cc = ctx[ck];
+        h += '<details class="card"><summary>' + esc((cc.display || ck) + ' (' + ck.split('|')[0].toUpperCase() + ')') + '</summary><p class="small muted">' + esc(cc.applied || 'global') + ' · diambil ' + esc(fmtTime(cc.fetched_at)) + '</p>' +
+          '<ol class="steps">' + (cc.uids || []).slice(0, 10).map(function (u) {
+            var gm = game(u);
+            return '<li>' + gameLink(u) + ' <span class="small muted">(' + esc(gm.l2 || gm.l1 || '–') + ', CCU ' + nf(gm.ccu) + ')</span></li>';
+          }).join('') + '</ol></details>';
+      });
+    }
     return h;
   }
 
@@ -583,17 +646,30 @@
     h += '<div class="card noprint"><p><button class="btn ghost" id="tpl">Unduh template CSV</button> <label class="btn ghost" style="display:inline-block">Impor CSV <input type="file" id="csv" accept=".csv,text/csv" hidden></label> ' +
       (stored ? '<button class="btn ghost" id="clr">Hapus data tersimpan</button>' : '') + '</p></div>';
     h += '<div id="ourgame">' + (stored ? ourGameView(JSON.parse(stored)) : '<p class="muted">Belum ada data game.</p>') + '</div>';
-    h += '<h2>Kalkulator pendapatan ' + estChip('Kalkulator', ['Semua input perilaku (DAU, persen pembayar, belanja per pembayar, biaya) adalah asumsi. Tarif DevEx dan kurs adalah FAKTA.', 'Bagian kreator 70% belum diverifikasi di sesi ini; periksa Creator Hub dan ubah bila perlu.']) + '</h2>';
+    h += '<h2>Kalkulator pendapatan ' + estChip('Kalkulator', ['Semua input perilaku (DAU, persen pembayar, belanja per pembayar, biaya) adalah asumsi. Bagian kreator 70%, tarif DevEx, dan kurs JISDOR adalah FAKTA.']) + '</h2>';
     h += '<div class="card"><div class="fields">' +
       '<label>DAU rata-rata<input class="calc" id="c-dau" type="number" min="0" value="1000"></label>' +
       '<label>Pembayar per hari (%)<input class="calc" id="c-pay" type="number" min="0" max="100" step="0.1" value="1"></label>' +
       '<label>R$ per pembayar per hari<input class="calc" id="c-rpp" type="number" min="0" value="80"></label>' +
-      '<label>Bagian kreator (%) ' + estChip('Bagian kreator', ['Asumsi 70%, belum diverifikasi ulang.']) + '<input class="calc" id="c-share" type="number" min="0" max="100" value="70"></label>' +
+      '<label>Bagian kreator (%) ' + factChip('creator_share_game') + '<input class="calc" id="c-share" type="number" min="0" max="100" value="70"></label>' +
       '<label>Tarif DevEx (US$/R$) ' + factChip('devex_rate') + '<input class="calc" id="c-devex" type="number" step="0.0001" value="0.0038"></label>' +
       '<label>Kurs (Rp/US$) ' + (L.fx ? chip('FAKTA', { title: 'Kurs JISDOR ' + L.fx.date, lines: ['Diambil otomatis ' + fmtTime(L.fx.fetched_at) + '.'], links: [{ href: L.fx.url, text: L.fx.url }] }) : factChip('jisdor_fallback')) +
       '<input class="calc" id="c-fx" type="number" value="' + fx + '"></label>' +
       '<label>Biaya 30 hari (Rp)<input class="calc" id="c-cost" type="number" min="0" value="0"></label>' +
       '</div><div id="c-out" style="margin-top:12px"></div></div>';
+    var protos = [];
+    try { protos = JSON.parse(localStorage.getItem('ri.proto') || '[]'); } catch (e) { protos = []; }
+    h += '<h2>Log uji prototipe tim (kalibrasi kecocokan tim) ' + estChip('Kalibrasi empiris', ['Catat waktu pengerjaan nyata, bug berat, dan FPS di HP Android saat menguji prototipe 3–5 hari sebelum mengubah rubrik team_fit.json.']) + '</h2>';
+    h += '<div class="card noprint"><div class="fields">' +
+      '<label>Genre / Konsep<input id="pr-genre" placeholder="mis. Survival / Piket Malam"></label>' +
+      '<label>Jam kerja tim<input id="pr-hours" type="number" min="1"></label>' +
+      '<label>FPS HP standar<input id="pr-fps" type="number" min="1"></label>' +
+      '<label>Hambatan utama<input id="pr-bug" placeholder="mis. AI macet di tangga"></label>' +
+      '</div><p style="margin-top:8px"><button class="btn" id="pr-add">Catat uji prototipe</button> ' +
+      (protos.length ? '<button class="btn ghost" id="pr-exp">Ekspor JSON</button> <button class="btn ghost" id="pr-clr">Hapus</button>' : '') + '</p>' +
+      (protos.length ? '<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Genre / Konsep</th><th>Jam</th><th>FPS HP</th><th>Hambatan</th></tr></thead><tbody>' +
+        protos.map(function (r) { return '<tr><td>' + esc(r.at) + '</td><td>' + esc(r.genre) + '</td><td>' + nf(r.hours) + '</td><td>' + nf(r.fps) + '</td><td class="small">' + esc(r.bug) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="small muted">Belum ada catatan uji prototipe.</p>') + '</div>';
     return h;
   }
   function parseCSV(text) {
@@ -644,6 +720,25 @@
     if (clr) clr.onclick = function () { localStorage.removeItem('ri.ourgame'); render(true); };
     Array.prototype.forEach.call(document.querySelectorAll('.calc'), function (el) { el.oninput = calc; });
     calc();
+    var prAdd = $('#pr-add');
+    if (prAdd) prAdd.onclick = function () {
+      var g = ($('#pr-genre').value || '').trim(), hrs = Number($('#pr-hours').value), fps = Number($('#pr-fps').value), bug = ($('#pr-bug').value || '').trim();
+      if (!g || !(hrs > 0)) return;
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem('ri.proto') || '[]'); } catch (e) { list = []; }
+      list.push({ at: new Date().toISOString().slice(0, 10), genre: g, hours: hrs, fps: fps || null, bug: bug });
+      localStorage.setItem('ri.proto', JSON.stringify(list));
+      render(true);
+    };
+    var prExp = $('#pr-exp');
+    if (prExp) prExp.onclick = function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([localStorage.getItem('ri.proto') || '[]'], { type: 'application/json' }));
+      a.download = 'kalibrasi-prototipe.json';
+      a.click();
+    };
+    var prClr = $('#pr-clr');
+    if (prClr) prClr.onclick = function () { localStorage.removeItem('ri.proto'); render(true); };
   }
   function calc() {
     var g = function (id) { var v = Number(($('#' + id) || {}).value); return isNaN(v) ? 0 : v; };
@@ -720,11 +815,11 @@
         '<tr><td>Kelengkapan snapshot per jam (14 hari)</td><td>' + pct(q.completeness && q.completeness.ratio) + ' (' + nf(q.completeness && q.completeness.got) + ' dari ' + nf(q.completeness && q.completeness.expected) + ' jam; target ≥95%)</td></tr>' +
         '<tr><td>Chart berhasil di snapshot terakhir</td><td>' + nf(q.charts && q.charts.ok) + ' dari ' + nf(q.charts && q.charts.expected) +
           (q.charts && q.charts.partial && q.charts.partial.length ? ' (' + q.charts.partial.length + ' hanya sebagian halaman)' : '') + '</td></tr>' +
-        '<tr><td>Katalog harga hari ini</td><td>' + (q.catalog ? nf((q.catalog.targets || 0) - (q.catalog.pending || 0)) + ' dari ' + nf(q.catalog.targets) + ' game; dicek lengkap ' + fmtTime(q.catalog.checked_at) : '–') + '</td></tr>' +
+        '<tr><td>Katalog harga hari ini</td><td>' + (q.catalog ? nf((q.catalog.targets || 0) - (q.catalog.pending || 0)) + ' dari ' + nf(q.catalog.targets) + ' game; tanggal ' + esc(q.catalog.date || '–') + '; dicek lengkap ' + fmtTime(q.catalog.checked_at) + (q.catalog.truncated ? ' (' + q.catalog.truncated + ' terpotong 500 item)' : '') + (q.catalog.failed ? ' (' + q.catalog.failed + ' gagal)' : '') : '–') + '</td></tr>' +
         '<tr><td>Game tanpa data detail</td><td>' + nf(q.details && q.details.missing_detail) + ' dari ' + nf(q.details && q.details.games) + '</td></tr>' +
-        '<tr><td>Duplikat dalam chart</td><td>' + nf(q.duplicates) + '</td></tr>' +
+        '<tr><td>Duplikat / sponsor di chart</td><td>' + nf(q.duplicates) + ' duplikat · ' + nf(q.sponsored || 0) + ' sponsor</td></tr>' +
         '<tr><td>Jeda chart / live</td><td>' + nf(q.lag_hourly_min) + ' / ' + nf(q.lag_live_min) + ' menit</td></tr>' +
-        '<tr><td>Ukuran data di repo</td><td>' + nf((q.data_bytes || 0) / 1048576, 1) + ' MB (peringatan di ' + nf((q.data_warn_bytes || 0) / 1048576) + ' MB)</td></tr>' +
+        '<tr><td>Ukuran repo data</td><td>' + nf((q.repo_bytes != null ? q.repo_bytes : (q.data_bytes || 0)) / 1048576, 1) + ' MB (checkout aktif ' + nf((q.data_bytes || 0) / 1048576, 1) + ' MB; peringatan di ' + nf((q.data_warn_bytes || 0) / 1048576) + ' MB)</td></tr>' +
         '<tr><td>Galat run terakhir</td><td class="small">' + esc(((q.errors || []).concat(q.run_errors || [])).slice(0, 5).join(' | ') || 'tidak ada') + '</td></tr>' +
         '</tbody></table></div>';
     }
@@ -736,9 +831,11 @@
     }).join('') + '</tbody></table></div>';
     h += '<h2>Estimasi pihak ketiga ' + staticChip('BUKAN FAKTA') + '</h2><p class="small muted">' + esc((F.estimates || {}).note || '') + '</p>';
     ((F.estimates || {}).estimates || []).forEach(function (e) {
-      h += '<details class="card"><summary>' + esc(e.title) + ' — ' + esc(e.source) + '</summary><p class="small">Kenapa bukan fakta: ' + esc(e.why_not_fact) + '</p><table class="left"><tbody>' +
+      var est = e.status || {};
+      var ebadge = est.status === 'ok' ? ' <span class="badge lv-Tinggi">link hidup</span>' : (est.status === 'gagal' ? ' <span class="badge lv-Rendah">link gagal</span>' : ' <span class="badge lv-Sedang">belum dicek</span>');
+      h += '<details class="card"><summary>' + esc(e.title) + ' — ' + esc(e.source) + ebadge + '</summary><p class="small">Kenapa bukan fakta: ' + esc(e.why_not_fact) + '</p><table class="left"><tbody>' +
         e.rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td style="text-align:right">' + nf(r[1], String(r[1]).indexOf('.') >= 0 ? 1 : 0) + ' ' + esc(e.unit) + '</td></tr>'; }).join('') +
-        '</tbody></table><p class="small"><a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.url) + '</a> (diakses ' + esc(e.accessed) + ')</p></details>';
+        '</tbody></table><p class="small"><a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.url) + '</a> (diakses ' + esc(e.accessed) + (est.checked_at ? '; link dicek ' + fmtTime(est.checked_at) : '') + ')</p></details>';
     });
     if (L.status === 'ok') {
       h += '<h2>Rumus</h2><div class="card"><table class="left"><tbody>' + Object.keys(L.formulas).map(function (k) { return '<tr><td><b>' + esc(k) + '</b></td><td class="small">' + esc(L.formulas[k]) + '</td></tr>'; }).join('') + '</tbody></table></div>';

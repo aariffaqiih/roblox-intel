@@ -88,9 +88,12 @@ def confidence(snap, rollups_all, today_hours, scores_default, pick1, order1, ru
     })
     tau, top3 = None, 0
     week_tops = []
-    for monday, week in weeks[-scoring.GATES["weeks_window"]:]:
+    recent_weeks = weeks[-scoring.GATES["weeks_window"]:]
+    for monday, week in recent_weeks:
+        upto = [r for r in complete if r["date"] <= week[-1]["date"]]
+        mom_w = scoring.momentum_from_rollups(upto, DEFAULT_KEY, 1) if len(upto) >= 14 else None
         sc = scoring.score_all(scoring.mean_genres(week, DEFAULT_KEY, 1), 1, rubric,
-                               scoring.mean_genres(week, "all|" + DEFAULT_KEY.split("|")[1], 1))
+                               scoring.mean_genres(week, "all|" + DEFAULT_KEY.split("|")[1], 1), mom_w)
         week_tops.append(scoring.ranking(sc))
     if len(week_tops) >= 2:
         tau = scoring.kendall_tau(week_tops[-2], week_tops[-1])
@@ -107,7 +110,8 @@ def confidence(snap, rollups_all, today_hours, scores_default, pick1, order1, ru
         device = DEFAULT_KEY.split("|")[1]
         boot = scoring.bootstrap_gap(
             complete, DEFAULT_KEY, 1, rubric,
-            lambda sample: scoring.mean_genres(sample, "all|" + device, 1), pick1, order1[1])
+            lambda sample: scoring.mean_genres(sample, "all|" + device, 1),
+            pick1, order1[1], use_momentum=(len(complete) >= 14))
     gates.append({
         "id": "separation", "title": "Selisih nyata #1 vs #2",
         "value": "–" if boot is None else f"{boot['low']} s/d {boot['high']} poin".replace(".", ","),
@@ -223,6 +227,23 @@ def price_changes(cat_new, cat_old, uids):
     return changes
 
 
+def l2_coverage(snap, key=DEFAULT_KEY):
+    """Proporsi game di Top Earning 1–100 yang tidak mengisi sub-genre (genre_l2 kosong)."""
+    games = snap.get("games") or {}
+    acc = {}
+    for item in metrics.chart_items(snap, key, "top-earning")[:100]:
+        g = games.get(str(item[0])) or {}
+        l1 = g.get("l1") or metrics.NO_GENRE
+        row = acc.setdefault(l1, [0, 0])
+        row[0] += 1
+        if not g.get("l2"):
+            row[1] += 1
+    return {
+        l1: {"total": tot, "missing": miss, "ratio": round(miss / tot, 4) if tot else 0.0}
+        for l1, (tot, miss) in acc.items()
+    }
+
+
 def build_alerts(ctx):
     alerts = []
     now = ctx["now"]
@@ -244,6 +265,8 @@ def build_alerts(ctx):
     te = metrics.chart_items(snap, DEFAULT_KEY, "top-earning")
     young = []
     for i, item in enumerate(te[:50]):
+        if len(item) > 4 and item[4]:
+            continue
         g = games.get(str(item[0])) or {}
         age = days_between(now, parse_iso(g.get("created")))
         if age is not None and age <= 60:
@@ -415,6 +438,7 @@ def build(snap, rollups_all, today_hours, catalogs, rubric, concepts, freshness,
         "price_changes": changes,
         "overindex": {d: overindex(snap, d) or [] for d in ("high_end_phone", "low_end_phone")},
         "overindex_ok": {d: overindex(snap, d) is not None for d in ("high_end_phone", "low_end_phone")},
+        "l2_coverage": {k: l2_coverage(snap, k) for k in all_keys()},
         "concepts": verdicts,
         "basis": {"use_rollups": use_rollups, "days": [d.isoformat() for d in eval_days], "momentum_from_rollups": use_momentum},
     }

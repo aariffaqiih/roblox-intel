@@ -97,6 +97,7 @@ def fetch_chart(client, sort_id, country, device, pages=1):
         "applied": applied,
         "items": items,
         "partial": partial,
+        "has_more": bool(token),
     }, responses
 
 
@@ -146,6 +147,7 @@ def fetch_catalog(client, uid, pass_pages, product_pages):
         token = body.get("nextPageToken")
         if not token:
             break
+    passes_truncated = bool(token)
     cursor = None
     for _ in range(product_pages):
         resp = client.get(products_url(uid, cursor))
@@ -163,7 +165,13 @@ def fetch_catalog(client, uid, pass_pages, product_pages):
         cursor = body.get("nextPageCursor")
         if not cursor:
             break
-    return {"passes": passes, "products": products}, responses
+    products_truncated = bool(cursor)
+    return {
+        "passes": passes,
+        "products": products,
+        "passes_truncated": passes_truncated,
+        "products_truncated": products_truncated,
+    }, responses
 
 
 _TAGS = re.compile(r"<[^>]+>")

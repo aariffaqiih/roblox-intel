@@ -4,6 +4,7 @@ import io
 import re
 from pathlib import Path
 
+from . import sources
 from .config import FACTS_DIR
 from .net import Client, HttpError
 from .util import iso, read_json, utcnow, write_json
@@ -29,7 +30,7 @@ def _pdf_text(body):
     return "\n".join((page.extract_text() or "") for page in reader.pages)
 
 
-def check_one(client, url, contains, pdf=False):
+def check_one(client, url, contains, pdf=False, parse_jisdor=False):
     try:
         resp = client.get(url, headers={"Accept": "*/*"})
     except HttpError as exc:
@@ -47,6 +48,8 @@ def check_one(client, url, contains, pdf=False):
         text = resp.text()
     hay = _normalize(text)
     missing = [c for c in contains if _normalize(c) not in hay]
+    if parse_jisdor and sources.parse_jisdor(text) is None:
+        missing.append("parse_jisdor() gagal membaca tabel kurs BI")
     return {
         "status": "ok" if not missing else "gagal",
         "http": resp.status,
@@ -62,7 +65,13 @@ def run(data_dir):
     results = {}
     for f in official["facts"]:
         check = f.get("check") or {}
-        r = check_one(client, f["url"], check.get("contains") or [], bool(check.get("pdf")))
+        r = check_one(
+            client,
+            f["url"],
+            check.get("contains") or [],
+            bool(check.get("pdf")),
+            bool(check.get("parse_jisdor")),
+        )
         r["checked_at"] = iso(utcnow())
         results[f["id"]] = r
     for e in estimates["estimates"]:

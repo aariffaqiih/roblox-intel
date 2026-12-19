@@ -225,7 +225,7 @@ def weekly_groups(rollups):
     return full
 
 
-def bootstrap_gap(rollups, key, level, rubric, local_ref_fn, first, second, n=None, seed=7):
+def bootstrap_gap(rollups, key, level, rubric, local_ref_fn, first, second, n=None, seed=7, use_momentum=False):
     """Block bootstrap per hari: rentang 95% selisih skor gabungan #1 − #2."""
     n = n or GATES["bootstrap_n"]
     days = [r for r in rollups if r and r.get("hours")][-GATES["bootstrap_days"]:]
@@ -236,7 +236,8 @@ def bootstrap_gap(rollups, key, level, rubric, local_ref_fn, first, second, n=No
     for _ in range(n):
         sample = [days[rng.randrange(len(days))] for _ in days]
         genres = mean_genres(sample, key, level)
-        scored = score_all(genres, level, rubric, local_ref_fn(sample))
+        mom = momentum_from_rollups(sample, key, level) if (use_momentum and len(sample) >= 14) else None
+        scored = score_all(genres, level, rubric, local_ref_fn(sample), mom)
         a = (scored.get(first) or {}).get("combined", {}).get(DEFAULT_SET)
         b = (scored.get(second) or {}).get("combined", {}).get(DEFAULT_SET)
         if a is None or b is None:

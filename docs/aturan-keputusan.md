@@ -73,3 +73,4 @@ Kalender musim (perkiraan, BUKAN FAKTA): 15 Des–10 Jan (Natal, Tahun Baru, lib
 | Tanggal | Perubahan | Alasan |
 |---|---|---|
 | 2026-12-19 | Versi pertama dikunci | – |
+| 2026-12-19 | Menyamakan penggunaan `momentum_from_rollups` di `stability` & `bootstrap_gap`, menambah penghitungan ulang rollup hari belum lengkap (7 hari terakhir), mengisolasi katalog per tanggal tanpa membawa sisa hari kemarin, menandai item bersponsor & katalog terpotong >500, serta menambah chart konteks (`fun-with-friends`, `most-popular`, `top-paid-access`) di luar skoring utama. | Perbaikan bug konsistensi statistik, keaktualan, dan transparansi batas data tanpa mengubah bobot, ambang gerbang, maupun skor `team_fit.json`. |

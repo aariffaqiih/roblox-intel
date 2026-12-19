@@ -6,8 +6,8 @@ from pathlib import Path
 from . import analysis, metrics, scoring, store
 from .classify import CLASS_LABELS
 from .config import (
-    DATA_SIZE_WARN, DEFAULT_KEY, DEVICES, FACTS_DIR, GLOBAL_SORT_KEY, HISTORY_DAYS_SITE, LIVE_SITE_GAMES, MARKETS,
-    SITE_SRC, SORT_LABELS, all_keys,
+    CONTEXT_GLOBAL_SORTS, CONTEXT_MARKETS, CONTEXT_SORTS, DATA_SIZE_WARN, DEFAULT_KEY, DEVICES, FACTS_DIR,
+    GLOBAL_SORT_KEY, HISTORY_DAYS_SITE, LIVE_SITE_GAMES, MARKETS, SITE_SRC, SORT_LABELS, all_keys,
 )
 from .util import days_between, iso, parse_iso, read_json, utcnow, write_json
 
@@ -24,15 +24,19 @@ def _game_table(snap, now):
     games = snap.get("games") or {}
     ranks = {}
     ccu = {}
+    sponsored = set()
     for key in all_keys():
         for uid, r in metrics.te_ranks(snap, key, 200).items():
             ranks.setdefault(str(uid), {})[key] = r
     votes = {}
     for chart in (snap.get("charts") or {}).values():
-        for uid, c, up, down in chart.get("items") or []:
+        for item in chart.get("items") or []:
+            uid, c, up, down = item[0], item[1], item[2], item[3]
             ccu[str(uid)] = c
             if up is not None:
                 votes[str(uid)] = (up, down)
+            if len(item) > 4 and item[4]:
+                sponsored.add(str(uid))
     out = {}
     for uid, g in games.items():
         up, down = votes.get(uid, (None, None))
@@ -54,6 +58,7 @@ def _game_table(snap, now):
             "ccu": ccu.get(uid),
             "like": round(up / (up + down), 4) if up is not None and down is not None and (up + down) else None,
             "ranks": ranks.get(uid, {}),
+            "sponsored": uid in sponsored,
         }
     return out
 
@@ -73,7 +78,26 @@ def _sources(snap):
     return out
 
 
-def _quality(snap, index, rollups, today_hours, now, data_dir, health):
+def _context_charts(snap):
+    charts = snap.get("charts") or {}
+    keys = [f"{m}|{d}|{s}" for m, d in CONTEXT_MARKETS for s, _ in CONTEXT_SORTS]
+    keys.extend(f"all|any|{s}" for s, _ in CONTEXT_GLOBAL_SORTS)
+    out = {}
+    for k in keys:
+        c = charts.get(k)
+        if not c:
+            continue
+        out[k] = {
+            "display": c.get("display"),
+            "applied": c.get("applied"),
+            "fetched_at": c.get("fetched_at"),
+            "urls": c.get("urls"),
+            "uids": [item[0] for item in (c.get("items") or [])[:20]],
+        }
+    return out
+
+
+def _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs=None):
     charts = snap.get("charts") or {}
     expected = snap.get("expected_charts") or len(charts)
     chart_ids = {item[0] for c in charts.values() for item in c.get("items") or []}
@@ -82,21 +106,29 @@ def _quality(snap, index, rollups, today_hours, now, data_dir, health):
     got = sum(r.get("hours") or 0 for r in window) + today_hours[0]
     exp = sum(r.get("expected") or 0 for r in window) + today_hours[1]
     size = store.dir_size(data_dir)
+    repo_bytes = (index["repo_kb"] * 1024) if index.get("repo_kb") is not None else size
     last_hourly = parse_iso(snap.get("at"))
     last_live = parse_iso(index.get("last_live")) if index.get("last_live") else None
     partial = [k for k, c in charts.items() if c.get("partial")]
+    cat0 = catalogs[0] if catalogs else None
+    cat_games = (cat0 or {}).get("games") or {}
+    truncated_cat = sum(1 for g in cat_games.values() if g.get("passes_truncated") or g.get("products_truncated"))
+    sponsored_n = sum(1 for c in charts.values() for it in (c.get("items") or []) if len(it) > 4 and it[4])
     return {
         "completeness": {"got": got, "expected": exp, "ratio": round(got / exp, 4) if exp else None, "target": 0.95},
         "charts": {"ok": len(charts), "expected": expected, "partial": partial},
         "catalog": {"targets": index.get("catalog_targets"), "pending": len(index.get("catalog_queue") or []),
-                    "checked_at": index.get("catalog_checked_at")},
+                    "failed": len(index.get("catalog_failed") or []), "truncated": truncated_cat,
+                    "date": (cat0 or {}).get("date"), "checked_at": index.get("catalog_checked_at")},
         "details": {"games": len(chart_ids), "missing_detail": missing_detail},
         "duplicates": sum(c.get("duplicates", 0) for c in charts.values()),
+        "sponsored": sponsored_n,
         "errors": (snap.get("errors") or [])[:10],
         "run_errors": (health or {}).get("errors", [])[:10],
         "lag_hourly_min": round(days_between(now, last_hourly) * 1440, 1) if last_hourly else None,
         "lag_live_min": round(days_between(now, last_live) * 1440, 1) if last_live else None,
         "data_bytes": size,
+        "repo_bytes": repo_bytes,
         "data_warn_bytes": DATA_SIZE_WARN,
         "http": (health or {}).get("http"),
     }
@@ -187,7 +219,12 @@ def build(data_dir, state_dir, site_out, repo, now=None):
     index = store.load_index(data_dir)
     snap = store.latest_hourly(data_dir)
     health = read_json(state_dir / "last_run.json", {})
+    live = read_json(state_dir / "live.json", None)
     facts = _facts(read_json(data_dir / "facts_status.json", {}))
+    freshness = {k: index.get(k) for k in ("first_hour", "last_hourly", "last_live", "last_catalog", "last_run", "hours_saved")}
+    if live and live.get("t"):
+        if not freshness.get("last_live") or live["t"][-1] > freshness["last_live"]:
+            freshness["last_live"] = live["t"][-1]
     base = {
         "schema": 1,
         "generated_at": iso(now),
@@ -197,7 +234,7 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         "default_key": DEFAULT_KEY,
         "sort_labels": SORT_LABELS,
         "facts": facts,
-        "freshness": {k: index.get(k) for k in ("first_hour", "last_hourly", "last_live", "last_catalog", "last_run", "hours_saved")},
+        "freshness": freshness,
         "fx": index.get("fx"),
     }
     write_json(out / "health.json", {"generated_at": iso(now), "freshness": base["freshness"], "last_run": health}, compact=True)
@@ -245,10 +282,12 @@ def build(data_dir, state_dir, site_out, repo, now=None):
         "alerts": result["alerts"],
         "concepts": result["concepts"],
         "comparables": result["comparables"],
+        "context_charts": _context_charts(snap),
         "overindex": result["overindex"],
         "overindex_ok": result["overindex_ok"],
+        "l2_coverage": result["l2_coverage"],
         "games": games,
-        "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health),
+        "quality": _quality(snap, index, rollups, today_hours, now, data_dir, health, catalogs),
         "class_labels": CLASS_LABELS,
     })
     write_json(out / "latest.json", latest, compact=True)
@@ -256,16 +295,26 @@ def build(data_dir, state_dir, site_out, repo, now=None):
     write_json(out / "history.json", _history(rollups, hist_keys), compact=True)
     write_json(out / "summary.json", _summary(latest), compact=False)
     cat0 = catalogs[0] if catalogs else None
+    cat_games_out = dict(result["summaries"])
+    raw_cat_games = (cat0 or {}).get("games") or {}
+    cat_sources = (cat0 or {}).get("sources") or {}
+    for uid, summary in cat_games_out.items():
+        raw_entry = raw_cat_games.get(uid) or {}
+        src_entry = cat_sources.get(uid) or {}
+        summary["passes_truncated"] = bool(raw_entry.get("passes_truncated"))
+        summary["products_truncated"] = bool(raw_entry.get("products_truncated"))
+        summary["fetched_at"] = src_entry.get("fetched_at")
     write_json(out / "catalog.json", {
         "date": (cat0 or {}).get("date"),
         "at": (cat0 or {}).get("at"),
         "checked_at": index.get("catalog_checked_at"),
+        "targets": index.get("catalog_targets"),
         "pending": len(index.get("catalog_queue") or []),
-        "sources": (cat0 or {}).get("sources", {}),
-        "games": result["summaries"],
+        "failed": len(index.get("catalog_failed") or []),
+        "sources": cat_sources,
+        "games": cat_games_out,
         "blueprints": result["blueprints"],
         "price_changes": result["price_changes"],
     }, compact=True)
-    live = read_json(state_dir / "live.json", None)
     write_json(out / "live.json", _live_for_site(live, games), compact=True)
     return latest

@@ -1,54 +1,61 @@
 {
   "label": "BUKAN FAKTA",
-  "note": "Estimasi pihak ketiga. Metode mereka tidak bisa diaudit dari luar. Ditampilkan sebagai pembanding, tidak dipakai dalam skor. Angka disalin dari laporan 18 Des 2026 dan belum dicek ulang di sesi 19 Des 2026; buka tautannya untuk angka terbaru.",
+  "note": "Estimasi pihak ketiga. Metode mereka tidak bisa diaudit dari luar. Ditampilkan sebagai pembanding, tidak dipakai dalam skor. Seluruh angka dan definisi metrik sudah dicek ulang langsung ke sumber pada 19 Des 2026; buka tautannya untuk pembaruan terbaru.",
   "estimates": [
     {
       "id": "statroblox_rph",
-      "title": "Estimasi Robux kreator per jam pemain, per jenis game",
+      "title": "Estimasi Robux kreator per jam pemain, per jenis game (diperbarui dinamis oleh Statroblox)",
       "source": "Statroblox",
       "url": "https://statroblox.com/guides/most-profitable-roblox-game-types",
-      "accessed": "2026-12-18",
-      "why_not_fact": "Model pihak ketiga dari game di Top Earning. Roblox tidak menerbitkan pendapatan per game.",
+      "accessed": "2026-12-19",
+      "why_not_fact": "Model pihak ketiga atas 475 game di Top Earning (sampel kecil dicampur estimasi awal) dan berubah dinamis mengikuti chart.",
       "rows": [
-        ["Koleksi & tukar pet", 6.8], ["RPG & anime", 6.0], ["Shooter, tarung & olahraga", 5.7],
-        ["Tower defense & strategi", 4.0], ["Tycoon & simulasi sandbox", 4.0], ["Roleplay & simulasi hidup", 3.5],
-        ["Simulator & idle", 3.4], ["Horor, cerita & survival", 2.2]
+        ["Pet collecting & trading (11 game)", 6.8],
+        ["RPG & anime grind (46 game)", 6.2],
+        ["Shooter, fighting & sports (134 game)", 5.5],
+        ["Tower defense & strategy (15 game)", 4.6],
+        ["Roleplay & life sim (25 game)", 3.8],
+        ["Tycoon & sandbox sim (104 game)", 3.8],
+        ["Simulator & idle (80 game)", 3.5],
+        ["Horror, story & survival (55 game)", 2.3],
+        ["Hangout, puzzle & entertainment (2 game)", 0.53],
+        ["Obby & platformer (3 game)", 0.29]
       ],
       "unit": "R$ kreator per jam pemain"
     },
     {
       "id": "rolearn_genre_ccu",
-      "title": "Rata-rata pemain serentak per genre, November 2026",
+      "title": "Jumlah rata-rata CCU bulanan (sum) per genre untuk game ≥50 CCU, November 2026",
       "source": "ROLearn",
       "url": "https://rolearn.dev/insights/unsaturated-roblox-game-genres-2026/",
-      "accessed": "2026-12-18",
-      "why_not_fact": "Agregasi pihak ketiga atas game dengan rata-rata ≥50 CCU. Cakupan sampel ditentukan ROLearn.",
+      "accessed": "2026-12-19",
+      "why_not_fact": "Agregasi pihak ketiga berupa penjumlahan (sum) CCU rata-rata bulanan untuk game ≥50 CCU, bukan rata-rata per game. Cakupan sampel ditentukan ROLearn.",
       "rows": [
         ["Simulation", 6211], ["Survival", 2003], ["Roleplay & Avatar Sim", 1369], ["Action", 1179], ["RPG", 664],
         ["Obby & Platformer", 660], ["Shooter", 563], ["Sports & Racing", 512], ["Party & Casual", 493],
         ["Strategy", 463], ["Adventure", 295], ["Entertainment", 136], ["Puzzle", 89], ["Social", 81]
       ],
-      "unit": "ribu CCU"
+      "unit": "ribu CCU (total)"
     },
     {
       "id": "rolearn_horror",
-      "title": "CCU game horor, November 2026",
+      "title": "Total CCU game horor (348 game ≥50 CCU), November 2026",
       "source": "ROLearn",
       "url": "https://rolearn.dev/trend-reports/roblox-horror-genre-market-report-2026/",
-      "accessed": "2026-12-18",
-      "why_not_fact": "Klasifikasi horor berdasarkan kata kunci Inggris dan pilihan ROLearn.",
+      "accessed": "2026-12-19",
+      "why_not_fact": "Horor bukan genre resmi Roblox; set ini dipilih ROLearn dari 13 kata kunci bahasa Inggris + 12 judul kurasi manual.",
       "rows": [["Total horor", 872446], ["Bagian Survival", 728778], ["Bagian Adventure", 48548]],
       "unit": "CCU"
     },
     {
       "id": "dubit_sessions",
-      "title": "Pangsa sesi bermain per genre, 24 Agustus–20 September 2026",
+      "title": "Pangsa play (share of plays) per genre, 24 Agustus–20 September 2026",
       "source": "Dubit",
       "url": "https://dubit.io/library/which-roblox-genres-get-the-most-plays",
-      "accessed": "2026-12-18",
-      "why_not_fact": "Sebagian data dimodelkan oleh Dubit.",
-      "rows": [["Simulation", 36.7], ["Survival", 14.6], ["Obby", 8.5], ["Roleplay", 8.4], ["Action", 8.2]],
-      "unit": "% sesi"
+      "accessed": "2026-12-19",
+      "why_not_fact": "Mengukur jumlah play (bukan pemain unik, visits, atau durasi waktu main), dan sebagian angka dimodelkan oleh Dubit.",
+      "rows": [["Simulation", 36.7], ["Survival", 14.6], ["Obby & Platformer", 8.5], ["Roleplay & Avatar Sim", 8.4], ["Action", 8.2]],
+      "unit": "% plays"
     }
   ]
 }

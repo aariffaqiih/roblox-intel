@@ -40,12 +40,26 @@ SORTS = [
 GLOBAL_SORTS = [("top-playing-now", 1)]
 GLOBAL_SORT_KEY = "all|any|top-playing-now"
 
+# Chart konteks tambahan (tidak dipakai untuk skoring utama agar bobot terkunci tetap terjaga).
+CONTEXT_MARKETS = [
+    ("id", "high_end_phone"),
+    ("all", "high_end_phone"),
+]
+CONTEXT_SORTS = [
+    ("fun-with-friends", 1),
+    ("most-popular", 1),
+]
+CONTEXT_GLOBAL_SORTS = [("top-paid-access", 1)]
+
 SORT_LABELS = {
     "top-earning": "Top Earning",
     "top-trending": "Top Trending",
     "up-and-coming": "Up-and-Coming",
     "top-revisited": "Top Revisited",
     "top-playing-now": "Top Playing Now",
+    "fun-with-friends": "Fun with Friends",
+    "most-popular": "Most Popular",
+    "top-paid-access": "Top Paid Access",
 }
 
 DEFAULT_MARKET = "id"
@@ -59,9 +73,10 @@ LIVE_SITE_GAMES = 30
 CATALOG_TOP_N = 50
 CATALOG_PASS_PAGES = 5
 CATALOG_PRODUCT_PAGES = 10
-# Batas waktu satu run (detik sejak run mulai) untuk mengambil katalog. Sisa antrean
-# dilanjutkan run berikutnya, supaya run tetap muat dalam jadwal 5 menit.
-CATALOG_BUDGET_S = 180
+CATALOG_MAX_RETRIES = 2
+# Batas waktu untuk katalog per run (detik sejak advance_catalog mulai) & batas total run.
+CATALOG_BUDGET_S = 300
+CATALOG_MAX_RUN_S = 600
 
 # Jeda minimal antarpermintaan per awalan URL (detik). explore-api membalas HTTP 429
 # bila diminta 5 kali per detik dari GitHub Actions (run 19 Des 2026).

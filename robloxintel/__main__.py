@@ -24,7 +24,15 @@ def _print_err(msg):
 def cmd_run(args):
     from . import collect, site_build
 
-    report = collect.run(args.data, args.state, args.out, repo=args.repo, force=args.force, skip_live=args.no_live)
+    report = collect.run(
+        args.data,
+        args.state,
+        args.out,
+        repo=args.repo,
+        force=args.force,
+        skip_live=args.no_live,
+        tier_mode=args.tier,
+    )
     site_build.build(args.data, args.state, args.site, args.repo)
     print(json.dumps({"tiers": report["tiers"], "saved": report["saved"], "errors": report["errors"][:5],
                       "http": report["http"]}, ensure_ascii=False))
@@ -70,7 +78,13 @@ def cmd_fetch_chart(args):
 def cmd_commit_needed(args):
     report = read_json(Path(args.state) / "last_run.json", {}) or {}
     saved = report.get("saved") or {}
-    need = bool(saved.get("hourly") or saved.get("catalog") or saved.get("rollups") or saved.get("catalog_progress"))
+    need = bool(
+        saved.get("hourly")
+        or saved.get("catalog")
+        or saved.get("rollups")
+        or saved.get("catalog_progress")
+        or saved.get("index")
+    )
     print("true" if need else "false")
     return 0
 
@@ -125,6 +139,7 @@ def main(argv=None):
     common(sp)
     sp.add_argument("--out", default="out", help="folder arsip mentah untuk Release")
     sp.add_argument("--force", choices=["hourly", "daily", "all"], default=None)
+    sp.add_argument("--tier", choices=["auto", "live", "hourly", "daily"], default="auto")
     sp.add_argument("--no-live", action="store_true")
     sp.set_defaults(func=cmd_run)
 

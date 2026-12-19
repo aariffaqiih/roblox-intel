@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "roblox-intel-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "triggers": {
+    "crons": ["2-59/5 * * * *", "4 * * * *"]
+  },
+  "vars": {
+    "GITHUB_REPO": "aariffaqiih/roblox-intel",
+    "GITHUB_REF": "main",
+    "LIVE_WORKFLOW": "collect-live.yml",
+    "HOURLY_WORKFLOW": "collect.yml"
+  }
+}

@@ -20,11 +20,11 @@ Setiap angka punya label. Klik labelnya untuk melihat bukti:
 ## Cara kerja
 
 ```
-API publik Roblox ──(GitHub Actions tiap 5 menit)──> kolektor Python
-   ├─ tiap run      : jumlah pemain game yang dipantau  -> cache Actions (48 jam)
-   ├─ tiap jam UTC  : 4 chart x 6 pasar x 2 jenis HP + Top Playing Now + detail game
-   │                  -> branch `data` (snapshot ringkas) + Release bulanan (respons mentah = bukti)
-   └─ tiap hari WIB : katalog harga 50 game teratas tiap pasar + kurs JISDOR
+API publik Roblox ──(Actions / Cloudflare Cron)──> kolektor Python
+   ├─ tiap 5 menit : `collect-live` (--tier live) -> state/live.json -> Pages (~25 detik)
+   ├─ tiap jam UTC : `collect` -> 4 chart x 6 pasar x 2 HP + Top Playing Now + 5 chart konteks + detail game
+   │                  -> branch `data` (snapshot ringkas) + Release bulanan (respons mentah + SHA-256)
+   └─ tiap hari WIB : katalog harga 50 game teratas tiap pasar (terisolasi per hari + arsip SHA-256) + kurs JISDOR
 mesin metrik + skor -> JSON -> GitHub Pages (dashboard, polling 60 detik)
 ```
 
@@ -33,11 +33,12 @@ Hanya pustaka standar Python. Tidak ada build step untuk dashboard.
 | Folder | Isi |
 |---|---|
 | `robloxintel/` | kolektor, metrik, skor, analisis, pembangun situs |
-| `site/` | dashboard (HTML, CSS, JS) |
+| `site/` | dashboard (HTML, CSS, JS) + audit harga lokal HP Indonesia & log prototipe |
 | `facts/` | fakta resmi dengan teks kutipan, estimasi pihak ketiga, rubrik tim, peta konsep |
 | `docs/` | aturan keputusan yang dikunci, temuan endpoint |
+| `cloudflare-cron/` | Cloudflare Worker Cron Trigger opsional untuk memicu `collect-live` & `collect` tepat waktu |
 | `tests/` | unit test (`python -m unittest discover -t . -s tests`) |
-| `.github/workflows/` | `collect` (5 menit), `verify-facts` (mingguan), `ci` |
+| `.github/workflows/` | `collect-live` (5 menit), `collect` (per jam/harian), `verify-facts` (mingguan), `ci` |
 
 ## Setup pertama (sekali saja)
 
@@ -69,6 +70,18 @@ gh workflow run verify.yml
 
 Dashboard tayang di `https://aariffaqiih.github.io/roblox-intel/` setelah run pertama selesai (sekitar 5–10 menit).
 
+### Opsional: Pemicu Cloudflare Worker Cron (disarankan agar 100% aktual)
+
+Jadwal `cron` GitHub Actions sering tertunda 5–20 menit dan otomatis dimatikan setelah 60 hari tanpa commit di `main`. Untuk pemicu presisi gratis:
+
+```powershell
+cd cloudflare-cron
+npm install
+npx wrangler login
+npx wrangler secret put GH_DISPATCH_TOKEN   # isi GitHub PAT izin Actions: Write untuk repo ini
+npm run deploy
+```
+
 Bila `git commit` meminta identitas, isi dulu `git config --global user.name "Nama"` dan `git config --global user.email "email@contoh.com"`.
 
 ## Perintah lokal
@@ -87,7 +100,9 @@ python -m http.server 8000 -d _site            # buka http://localhost:8000
 - Roblox tidak menerbitkan pendapatan atau jumlah penjualan per game. Sinyal belanja berasal dari urutan Top Earning.
 - Jumlah pemain per game selalu global. Filter negara hanya mengubah urutan chart.
 - Endpoint chart tidak didokumentasikan resmi dan bisa berubah. Galat akan muncul di panel kualitas data dan membuka Issue otomatis.
-- Harga dari API adalah harga dasar global. Harga regional aktif bawaan untuk game pass.
-- Jadwal GitHub Actions minimal 5 menit dan bisa tertunda; data tertinggal 5–15 menit.
-- GitHub mematikan workflow terjadwal di repo publik bila tidak ada aktivitas repo selama 60 hari. Bila dashboard berhenti diperbarui, aktifkan lagi di tab Actions.
-- Branch `data` tumbuh sekitar 0,5 GB per tahun. Panel kualitas data memberi peringatan di 700 MB; saat itu arsipkan branch lama (misalnya ganti nama menjadi `data-2027`) dan mulai branch baru.
+- Harga dari API adalah harga dasar global. Harga regional aktif bawaan untuk game pass (maksimal diskon 70% dari harga dasar) dan opsional untuk developer product; catat harga aktual HP Indonesia di panel Audit Harga Lokal pada tab Pembanding.
+- Katalog developer product dibatasi maksimal 10 halaman (500 item); game yang melampaui batas ditandai `Terpotong` di UI.
+- `explore-api` menerapkan filter perangkat/lokasi sebelum paginasi sehingga satu halaman bisa berisi kurang dari 100 game, dan sebagian game teratas tidak mengisi `genre_l2` (peringatan bias tampil di sub-genre).
+- Jadwal GitHub Actions minimal 5 menit dan bisa tertunda; gunakan `cloudflare-cron/` bila butuh pemicu konsisten.
+- GitHub mematikan workflow terjadwal di repo publik bila tidak ada aktivitas repo selama 60 hari. Bila dashboard berhenti diperbarui, aktifkan lagi di tab Actions (atau andalkan `cloudflare-cron/`).
+- Branch `data` tumbuh sekitar 0,5 GB per tahun. Panel kualitas data membaca ukuran repositori aktual via GitHub API dan memberi peringatan di 700 MB; saat itu arsipkan branch lama (misalnya ganti nama menjadi `data-2027`) dan mulai branch baru.

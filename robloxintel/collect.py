@@ -8,13 +8,15 @@ Tier:
 
 import hashlib
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import rollup, store
 from .config import (
-    CATALOG_BUDGET_S, CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES, CATALOG_TOP_N, DEFAULT_KEY, DEFAULT_REPO, DEVICES,
+    CATALOG_BUDGET_S, CATALOG_MAX_RETRIES, CATALOG_MAX_RUN_S, CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES,
+    CATALOG_TOP_N, CONTEXT_GLOBAL_SORTS, CONTEXT_MARKETS, CONTEXT_SORTS, DEFAULT_KEY, DEFAULT_REPO, DEVICES,
     GLOBAL_SORT_KEY, GLOBAL_SORTS, LIVE_MAX_GAMES, LIVE_WINDOW_POINTS, MARKETS, SORTS, all_keys,
 )
 from .net import Client, HttpError
@@ -37,16 +39,36 @@ def archive_url(repo, hour_str):
     return f"https://github.com/{repo}/releases/download/{release_tag(hour_dt)}/{raw_asset_name(hour_str)}"
 
 
+def fetch_repo_kb(client, repo):
+    """Ukuran repositori GitHub aktual (KB) agar peringatan tidak hanya melihat sparse checkout."""
+    if not repo or "/" not in repo:
+        return None
+    headers = {"Accept": "application/vnd.github+json"}
+    tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    try:
+        resp = client.get(f"https://api.github.com/repos/{repo}", headers=headers)
+        size = resp.json().get("size")
+        return int(size) if size is not None else None
+    except (HttpError, ValueError, TypeError, json.JSONDecodeError):
+        return None
 def _raw_entry(resp):
     return {"url": resp.url, "fetched_at": resp.fetched_at, "status": resp.status, "sha256": resp.sha256,
             "body": resp.text()}
 
 
-def plan_tiers(index, now, force=None):
+def plan_tiers(index, now, force=None, tier_mode="auto"):
+    if tier_mode == "live":
+        return {"live": True, "hourly": False, "daily": False}
     last_hourly = index.get("last_hourly")
     last_catalog = index.get("last_catalog")
-    hourly = force in ("hourly", "all") or not last_hourly or last_hourly != hour_bucket(now)
-    daily = force in ("daily", "all") or not last_catalog or last_catalog != wib_date(now).isoformat()
+    hourly = tier_mode == "hourly" or force in ("hourly", "all") or not last_hourly or last_hourly != hour_bucket(now)
+    if tier_mode == "daily":
+        hourly = force in ("hourly", "all")
+        daily = True
+    else:
+        daily = force in ("daily", "all") or not last_catalog or last_catalog != wib_date(now).isoformat()
     return {"live": True, "hourly": bool(hourly), "daily": bool(daily)}
 
 
@@ -58,6 +80,11 @@ def collect_hourly(client, now, repo):
                 jobs.append((f"{m}|{d}|{sort_id}", sort_id, m, d, pages))
     for sort_id, pages in GLOBAL_SORTS:
         jobs.append((GLOBAL_SORT_KEY, sort_id, "all", "high_end_phone", pages))
+    for m, d in CONTEXT_MARKETS:
+        for sort_id, pages in CONTEXT_SORTS:
+            jobs.append((f"{m}|{d}|{sort_id}", sort_id, m, d, pages))
+    for sort_id, pages in CONTEXT_GLOBAL_SORTS:
+        jobs.append((f"all|any|{sort_id}", sort_id, "all", "high_end_phone", pages))
 
     charts, raw, errors = {}, [], []
 
@@ -89,7 +116,7 @@ def collect_hourly(client, now, repo):
                 dups += 1
                 continue
             seen.add(it["uid"])
-            items.append([it["uid"], it["ccu"], it["up"], it["down"]])
+            items.append([it["uid"], it["ccu"], it["up"], it["down"], bool(it.get("sponsored"))])
             chart_meta[it["uid"]] = it
         charts[key] = {
             "fetched_at": responses[0].fetched_at if responses else None,
@@ -100,6 +127,7 @@ def collect_hourly(client, now, repo):
             "display": chart["display"],
             "duplicates": dups,
             "partial": chart.get("partial"),
+            "has_more": bool(chart.get("has_more")),
             "items": items,
         }
 
@@ -153,57 +181,100 @@ def catalog_hash(games):
     return hashlib.sha256(json.dumps(games, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def collect_catalog_batch(client, uids, deadline):
-    """Ambil katalog sampai batas waktu. Sisa antrean dilanjutkan run berikutnya."""
+_RETRYABLE_CATALOG = {None, 408, 429, 500, 502, 503, 504}
+
+
+def _collect_catalog_raw(client, uids, deadline, retries=None, max_retries=CATALOG_MAX_RETRIES):
+    """Ambil katalog sampai batas waktu. Game yang gagal sementara diantrekan ulang."""
 
     def run_one(uid):
         if time.monotonic() > deadline:
-            return uid, None, [], None, True
+            return uid, None, [], None, False, True
         try:
             entry, responses = fetch_catalog(client, uid, CATALOG_PASS_PAGES, CATALOG_PRODUCT_PAGES)
-            return uid, entry, responses, None, False
-        except (HttpError, ValueError, json.JSONDecodeError) as exc:
-            return uid, None, [], f"catalog {uid}: {exc}", False
+            return uid, entry, responses, None, False, False
+        except HttpError as exc:
+            retryable = exc.status in _RETRYABLE_CATALOG
+            return uid, None, [], f"catalog {uid}: {exc}", retryable, False
+        except (ValueError, json.JSONDecodeError) as exc:
+            return uid, None, [], f"catalog {uid}: {exc}", False, False
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(run_one, uids))
-    fetched, sources, errors, remaining = {}, {}, [], []
-    for uid, entry, responses, err, skipped in results:
+    fetched, sources, errors, remaining, failed, raw_entries = {}, {}, [], [], [], []
+    for uid, entry, responses, err, retryable, skipped in results:
+        sid = str(uid)
         if skipped:
             remaining.append(uid)
         elif err:
             errors.append(err)
+            if retries is not None and retryable and retries.get(sid, 0) < max_retries:
+                retries[sid] = retries.get(sid, 0) + 1
+                remaining.append(uid)
+            else:
+                failed.append(uid)
         else:
-            fetched[str(uid)] = entry
-            sources[str(uid)] = {"urls": [r.url for r in responses],
-                                 "fetched_at": responses[0].fetched_at if responses else None}
+            fetched[sid] = entry
+            sources[sid] = {
+                "urls": [r.url for r in responses],
+                "fetched_at": responses[0].fetched_at if responses else None,
+                "sha256": [r.sha256 for r in responses],
+            }
+            raw_entries.extend(_raw_entry(r) for r in responses)
+    return fetched, sources, errors, remaining, failed, raw_entries
+
+
+def collect_catalog_batch(client, uids, deadline, retries=None, max_retries=CATALOG_MAX_RETRIES):
+    """Ambil katalog sampai batas waktu. Sisa antrean dilanjutkan run berikutnya."""
+    fetched, sources, errors, remaining, _, _ = _collect_catalog_raw(client, uids, deadline, retries, max_retries)
     return fetched, sources, errors, remaining
 
 
-def advance_catalog(client, data_dir, index, deadline, report):
-    """Lanjutkan antrean katalog hari ini dan gabungkan dengan katalog terakhir."""
+def advance_catalog(client, data_dir, index, deadline, report, out_dir=None):
+    """Lanjutkan antrean katalog hari ini tanpa mencampur data hari kemarin."""
     queue = list(index.get("catalog_queue") or [])
-    if not queue:
-        return
-    fetched, sources, errors, remaining = collect_catalog_batch(client, queue, deadline)
-    report["errors"].extend(errors[:20])
     day = index.get("catalog_day")
+    if not queue or not day:
+        return
+    retries = dict(index.get("catalog_retries") or {})
+    failed_all = list(index.get("catalog_failed") or [])
+    fetched, sources, errors, remaining, failed_new, raw_entries = _collect_catalog_raw(
+        client, queue, deadline, retries=retries
+    )
+    failed_all.extend(u for u in failed_new if u not in failed_all)
+    report["errors"].extend(errors[:20])
     previous = store.latest_catalogs(data_dir, 1)
-    prev = previous[0] if previous else {}
+    prev = previous[0] if (previous and previous[0].get("date") == day) else {}
     games = dict(prev.get("games") or {})
     games.update(fetched)
     srcs = dict(prev.get("sources") or {})
     srcs.update(sources)
+    if out_dir is not None and raw_entries:
+        raw_dir = Path(out_dir) / "raw"
+        write_json_gz(
+            raw_dir / f"catalog-{day}-{utcnow():%H%M%S}.json.gz",
+            {"date": day, "collected_at": iso(utcnow()), "responses": raw_entries},
+        )
+        tag_path = Path(out_dir) / "release_tag.txt"
+        if not tag_path.exists():
+            tag_path.write_text(release_tag(parse_iso(day + "T00:00:00Z")), encoding="utf-8")
     content = catalog_hash(games)
-    if content != prev.get("content_sha256"):
+    pending_resolved = bool(prev and (prev.get("pending") or 0) > 0 and not remaining)
+    if content != prev.get("content_sha256") or pending_resolved or (not prev and bool(games)):
         store.save_catalog(data_dir, parse_date(day), {
             "schema": 1, "date": day, "at": iso(utcnow()), "games": games, "sources": srcs,
-            "fx": index.get("fx"), "pending": len(remaining), "errors": errors[:20], "content_sha256": content,
+            "fx": index.get("fx"), "targets": index.get("catalog_targets"), "pending": len(remaining),
+            "failed": failed_all[:50], "errors": errors[:20], "content_sha256": content,
         })
         report["saved"]["catalog"] = True
-    report["saved"]["catalog_progress"] = len(remaining) != len(queue)
-    report["catalog"] = {"queue": len(queue), "fetched": len(fetched), "errors": len(errors), "remaining": len(remaining)}
+    report["saved"]["catalog_progress"] = len(fetched) > 0 or len(remaining) != len(queue)
+    report["catalog"] = {
+        "queue": len(queue), "fetched": len(fetched), "errors": len(errors),
+        "remaining": len(remaining), "failed": len(failed_all),
+    }
     index["catalog_queue"] = remaining
+    index["catalog_retries"] = retries
+    index["catalog_failed"] = failed_all
     if not remaining:
         index["catalog_checked_at"] = iso(utcnow())
 
@@ -283,7 +354,11 @@ def collect_live(client, state_dir, snap, now):
     return live, []
 
 
-def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, skip_live=False):
+def _persistent_index(index):
+    return json.dumps({k: v for k, v in index.items() if k not in ("last_run", "last_live")}, sort_keys=True)
+
+
+def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, skip_live=False, tier_mode="auto"):
     now = now or utcnow()
     started = time.monotonic()
     data_dir, state_dir, out_dir = Path(data_dir), Path(state_dir), Path(out_dir)
@@ -291,8 +366,9 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         p.mkdir(parents=True, exist_ok=True)
     client = Client()
     index = store.load_index(data_dir)
-    tiers = plan_tiers(index, now, force)
-    report = {"at": iso(now), "tiers": tiers, "errors": [], "saved": {}}
+    orig_persistent = _persistent_index(index)
+    tiers = plan_tiers(index, now, force, tier_mode=tier_mode)
+    report = {"at": iso(now), "tiers": tiers, "tier_mode": tier_mode, "errors": [], "saved": {}}
 
     snap = None
     if tiers["hourly"]:
@@ -307,10 +383,13 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         index["last_hourly"] = snap["hour"]
         index.setdefault("first_hour", snap["hour"])
         index["hours_saved"] = int(index.get("hours_saved") or 0) + (1 if saved else 0)
+        kb = fetch_repo_kb(client, repo)
+        if kb is not None:
+            index["repo_kb"] = kb
         existing = set(store.list_rollups(data_dir))
         first_dt = parse_iso(index["first_hour"] + ":00:00Z")
         closed = []
-        for day in rollup.days_to_close(index, existing, now):
+        for day in rollup.days_to_close(index, existing, now, data_dir=data_dir):
             snaps = rollup.snaps_for_day(data_dir, day)
             store.save_rollup(data_dir, rollup.build(day, snaps, first_dt, now))
             closed.append(day.isoformat())
@@ -323,6 +402,8 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
         else:
             index["catalog_queue"] = catalog_targets(base)
             index["catalog_targets"] = len(index["catalog_queue"])
+            index["catalog_retries"] = {}
+            index["catalog_failed"] = []
             index["catalog_day"] = wib_date(now).isoformat()
             index["last_catalog"] = index["catalog_day"]
             fx, _ = fetch_jisdor(client)
@@ -330,13 +411,14 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
                 index["fx"] = fx
             else:
                 report["errors"].append("jisdor: tidak terbaca")
-    advance_catalog(client, data_dir, index, started + CATALOG_BUDGET_S, report)
+    if tier_mode != "live":
+        catalog_deadline = min(started + CATALOG_MAX_RUN_S, time.monotonic() + CATALOG_BUDGET_S)
+        advance_catalog(client, data_dir, index, catalog_deadline, report, out_dir=out_dir)
 
     if not skip_live:
-        if snap is None:
-            snap_for_live = None
-        else:
-            snap_for_live = snap
+        snap_for_live = snap
+        if snap_for_live is None and not (state_dir / "tracked.json").exists():
+            snap_for_live = store.latest_hourly(data_dir)
         live, errs = collect_live(client, state_dir, snap_for_live, now)
         report["errors"].extend(errs)
         if live:
@@ -344,6 +426,7 @@ def run(data_dir, state_dir, out_dir, repo=DEFAULT_REPO, force=None, now=None, s
 
     index["schema"] = 1
     index["last_run"] = iso(now)
+    report["saved"]["index"] = (_persistent_index(index) != orig_persistent)
     store.save_index(data_dir, index)
     report["http"] = client.stats()
     write_json(state_dir / "last_run.json", report)

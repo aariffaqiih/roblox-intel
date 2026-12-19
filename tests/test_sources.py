@@ -69,7 +69,18 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(entry["passes"][2][2], None)
         self.assertEqual(len(entry["products"]), 3)
         self.assertEqual(entry["products"][0][2], 70)
+        self.assertFalse(entry["passes_truncated"])
+        self.assertFalse(entry["products_truncated"])
         self.assertEqual(len(responses), 3)
+
+    def test_flags_truncated_catalog_when_pages_exhausted(self):
+        client = FakeClient([
+            ("game-passes", '{"gamePasses":[{"id":1,"displayName":"A","price":10,"isForSale":true}],"nextPageToken":"more_p"}'),
+            ("developerproducts", '{"developerProducts":[{"ProductId":2,"displayName":"B","PriceInRobux":20,"IsForSale":true}],"nextPageCursor":"more_c"}'),
+        ])
+        entry, _ = fetch_catalog(client, 101, pass_pages=1, product_pages=1)
+        self.assertTrue(entry["passes_truncated"])
+        self.assertTrue(entry["products_truncated"])
 
 
 class JisdorTest(unittest.TestCase):

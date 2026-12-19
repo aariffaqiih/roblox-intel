@@ -1,0 +1,73 @@
+name: collect-live
+
+# Tiap 5 menit: hanya perbarui jumlah pemain live (ringan, ~20-30 detik) dan deploy ulang dashboard.
+on:
+  schedule:
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Ambil branch data
+        run: bash scripts/checkout-data.sh
+
+      - name: Pulihkan state live
+        uses: actions/cache/restore@v6
+        with:
+          path: state
+          key: state-live-${{ github.run_id }}
+          restore-keys: |
+            state-live-
+            state-
+
+      - name: Perbarui data live dan bangun situs
+        run: |
+          mkdir -p state out
+          python -m robloxintel run --data data --state state --out out --site _site --tier live
+
+      - name: Simpan state live
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: state
+          key: state-live-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Tutup issue live bila pulih
+        if: success()
+        run: bash scripts/resolve-failure.sh live-failure
+
+      - name: Laporkan kegagalan
+        if: failure()
+        run: bash scripts/report-failure.sh live-failure

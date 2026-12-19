@@ -140,6 +140,52 @@
       "used_for": "Harga di dashboard adalah harga dasar global. Pemain Indonesia bisa melihat harga lebih rendah."
     },
     {
+      "id": "regional_pricing_limits",
+      "group": "Harga",
+      "title": "Batas diskon harga regional & aturan developer product",
+      "value": "Diskon maksimal 70% dari harga dasar (tidak pernah melebihi harga dasar); developer product bersifat opsional (opt-in) dengan harga dinamis",
+      "source": "Roblox Creator Hub — Regional pricing",
+      "url": "https://create.roblox.com/docs/production/monetization/regional-pricing",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["never be discounted by more than 70% of your default price", "never exceed the default price"]},
+      "used_for": "Batas rentang perkiraan harga aktual di HP pemain Indonesia."
+    },
+    {
+      "id": "creator_share_game",
+      "group": "Ekonomi kreator",
+      "title": "Bagian kreator untuk penjualan Robux di dalam game",
+      "value": 70,
+      "unit": "% (umumnya untuk penjualan Robux dalam game; 30% di Marketplace avatar)",
+      "source": "Roblox Creator Hub — Monetize (earning on Roblox)",
+      "url": "https://create.roblox.com/docs/monetize",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Creators generally earn 70% of anything they sell in Robux in their game"]},
+      "used_for": "Dasar persentase bagian kreator di kalkulator Game Kita."
+    },
+    {
+      "id": "creator_rewards",
+      "group": "Ekonomi kreator",
+      "title": "Creator Rewards menggantikan Engagement-Based Payouts",
+      "value": "Sejak 24 Juli 2025: 5 Robux/hari per Active Spender (10+ menit di 3 game pertama hari itu) + 35% dari US$100 pertama pengguna baru/reaktivasi",
+      "source": "Roblox Creator Hub — Creator Rewards",
+      "url": "https://create.roblox.com/docs/creator-rewards",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Creators earn 5 Robux each day", "35% revenue share on their first $100"]},
+      "corroboration": ["https://create.roblox.com/docs/production/monetization/engagement-based-payouts"],
+      "used_for": "Sumber pendapatan organik selain game pass dan developer product."
+    },
+    {
+      "id": "rewarded_video_ads",
+      "group": "Ekonomi kreator",
+      "title": "Aturan Rewarded Video Ads",
+      "value": "Iklan 6–30 detik; hadiah wajib berupa developer product (dilarang memberi Robux langsung); butuh ≥2.000 pengunjung unik/bulan & akun 13+ terverifikasi ID",
+      "source": "Roblox Creator Hub — Rewarded video ads",
+      "url": "https://create.roblox.com/docs/production/promotion/rewarded-video-ads",
+      "accessed": "2026-12-19",
+      "check": {"contains": ["Rewards must be developer products", "2,000 unique visitors per month"]},
+      "used_for": "Checklist syarat monetisasi iklan non-P2W (mis. revive lewat iklan)."
+    },
+    {
       "id": "economic_location",
       "group": "Harga",
       "title": "Harga regional memakai lokasi ekonomi",
@@ -181,8 +227,8 @@
       "source": "Bank Indonesia — JISDOR",
       "url": "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/Default.aspx",
       "accessed": "2026-12-19",
-      "check": {"contains": []},
-      "used_for": "Kurs cadangan. Kolektor harian mengambil kurs terbaru dari halaman yang sama."
+      "check": {"contains": ["JISDOR"], "parse_jisdor": true},
+      "used_for": "Kurs cadangan. Kolektor harian mengambil kurs terbaru dan verifier memastikan parser HTML BI masih berfungsi."
     },
     {
       "id": "q3_2026",
@@ -192,7 +238,7 @@
       "source": "Roblox — Q3 2026 Shareholder Letter (PDF)",
       "url": "https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf",
       "accessed": "2026-12-19",
-      "check": {"contains": ["1,697", "1,572"], "pdf": true},
+      "check": {"contains": ["138", "34", "1,697", "1,572", "down 12%", "up 16%"], "pdf": true},
       "corroboration": [
         "https://www.benzinga.com/news/26/10/62722787/roblox-q3-2026-earnings-call-transcript",
         "https://6ix.com/news/roblox-third-quarter-2026-investor-data-sheet"

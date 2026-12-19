@@ -1,0 +1,60 @@
+import json
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from robloxintel import analysis, scoring, verify
+from robloxintel.config import FACTS_DIR
+from robloxintel.util import wib_date
+
+from .helpers import FakeClient, fixture_text, make_snapshot
+
+T0 = datetime(2026, 12, 1, 17, 7, tzinfo=timezone.utc)
+
+
+class VerifyTest(unittest.TestCase):
+    def test_parse_jisdor_gate(self):
+        good = FakeClient([("bi.go.id", fixture_text("jisdor.html"))])
+        r_ok = verify.check_one(good, "https://www.bi.go.id/jisdor", ["JISDOR"], parse_jisdor=True)
+        self.assertEqual(r_ok["status"], "ok")
+
+        bad = FakeClient([("bi.go.id", "<html><body>JISDOR tabel berubah</body></html>")])
+        r_bad = verify.check_one(bad, "https://www.bi.go.id/jisdor", ["JISDOR"], parse_jisdor=True)
+        self.assertEqual(r_bad["status"], "gagal")
+        self.assertTrue(any("parse_jisdor" in m for m in r_bad["missing"]))
+
+
+class AnalysisIntegrityTest(unittest.TestCase):
+    def test_l2_coverage_and_sponsored_alert_filter(self):
+        snap = make_snapshot(T0)
+        snap["games"]["102"]["l2"] = ""
+        snap["games"]["109"]["l2"] = ""
+        cov = analysis.l2_coverage(snap, "id|high_end_phone")
+        self.assertEqual(cov["Survival"]["total"], 3)
+        self.assertEqual(cov["Survival"]["missing"], 2)
+        self.assertAlmostEqual(cov["Survival"]["ratio"], round(2 / 3, 4))
+
+        # Mark game 101 (age 30d) as sponsored -> excluded from young alerts
+        snap["charts"]["id|high_end_phone|top-earning"]["items"][0].append(True)
+        alerts = analysis.build_alerts({"now": T0, "freshness": {}, "snap": snap, "momentum": None, "price_changes": [], "overindex": []})
+        self.assertFalse(any(a.get("uid") == 101 for a in alerts))
+
+    def test_bootstrap_gap_supports_momentum(self):
+        from robloxintel import rollup
+
+        rubric = json.loads((FACTS_DIR / "team_fit.json").read_text(encoding="utf-8"))
+        days = []
+        for i in range(14):
+            dt = T0 + timedelta(days=i)
+            snap = make_snapshot(dt)
+            days.append(rollup.build(wib_date(dt), [snap], T0, dt))
+        res = scoring.bootstrap_gap(
+            days, "id|high_end_phone", 1, rubric,
+            lambda s: scoring.mean_genres(s, "all|high_end_phone", 1),
+            "Simulation", "Survival", n=20, seed=7, use_momentum=True,
+        )
+        self.assertIsNotNone(res)
+        self.assertEqual(res["days"], 14)
+
+
+if __name__ == "__main__":
+    unittest.main()

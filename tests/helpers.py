@@ -45,6 +45,9 @@ class FakeClient:
                 return FakeResponse(url, body)
         raise AssertionError(f"URL tidak terduga: {url}")
 
+    def stats(self):
+        return {"calls": len(self.seen), "failures": 0, "retries": 0, "throttled_429": 0}
+
 
 # uid: (nama, l1, l2, umur_hari, max, ccu)
 GAMES = {
