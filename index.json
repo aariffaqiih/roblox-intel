@@ -1,7 +1,7 @@
 {
-  "last_hourly": "2026-12-19T06",
+  "last_hourly": "2026-12-19T11",
   "first_hour": "2026-12-19T04",
-  "hours_saved": 3,
+  "hours_saved": 4,
   "fx": {
     "date": "2026-12-18",
     "idr_per_usd": 18423.0,
@@ -11,10 +11,10 @@
     "sha256": "70adb1afa2ceb7b0a77f858eedf6edcec7133c561046dc1a8003d1441e73a814"
   },
   "last_catalog": "2026-12-19",
-  "last_live": "2026-12-19T06:30:57Z",
+  "last_live": "2026-12-19T11:50:27Z",
   "schema": 1,
-  "last_run": "2026-12-19T06:24:51Z",
-  "repo_kb": 704,
+  "last_run": "2026-12-19T11:47:41Z",
+  "repo_kb": 1402,
   "catalog_queue": [],
   "catalog_targets": 227,
   "catalog_retries": {},
