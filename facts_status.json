@@ -1,159 +1,148 @@
 {
   "schema": 1,
-  "checked_at": "2026-12-19T04:51:16Z",
+  "checked_at": "2026-12-19T04:58:54Z",
   "results": {
     "te_definition": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "sorted by total robux spent in the last 7 days"
-      ],
-      "sha256": "b95ce62316f8dc19d5bf619619e6ac97a0216e69665adf538af226fe22c52ed6",
-      "checked_at": "2026-12-19T04:51:02Z"
+      "missing": [],
+      "sha256": "3b7dc16ed560aa43ca4ff1a2ba732b486e676f9e56c32ee86895e64b574f1530",
+      "checked_at": "2026-12-19T04:58:40Z"
     },
     "chart_eligibility": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "at least 5,000 daily users",
-        "top 10% of daily active users",
-        "top 30 most played experiences"
-      ],
-      "sha256": "985666c2c01a3dc0f609822a036c8eedb03ed7329e565781c22e41ff65e64580",
-      "checked_at": "2026-12-19T04:51:03Z"
+      "missing": [],
+      "sha256": "badbe38ac6ceb38fd511e4c609a868046272a29ef1392aea05cddf8470e39d20",
+      "checked_at": "2026-12-19T04:58:41Z"
     },
     "chart_filters": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "subject to the device and location filters applied"
-      ],
-      "sha256": "6cfada666330797930eb4d077c80fd1e91f1c8ce3a4d047e10e5927200f62fb2",
-      "checked_at": "2026-12-19T04:51:03Z"
+      "missing": [],
+      "sha256": "99e21ee92b42ea32d16bb837b04aff805b704d66c757fb790a5bae49ce0b4259",
+      "checked_at": "2026-12-19T04:58:41Z"
     },
     "revisited_definition": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "proportion of users who come back after a week"
-      ],
-      "sha256": "be2f2682f917da91498fcb1846954443518f6ca24802aceb96f622cf635c6d86",
-      "checked_at": "2026-12-19T04:51:04Z"
+      "missing": [],
+      "sha256": "13875b29434f00aeea450bb332658c7ab6e9da4fc6fdc0549bd4d58fdc09e688",
+      "checked_at": "2026-12-19T04:58:42Z"
     },
     "trending_definition": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "largest relative increase in daily active users over the past week"
-      ],
-      "sha256": "6200a2ab318867c3e5575bbec90cfc3cd8d3f7746be606324954185c36d21cee",
-      "checked_at": "2026-12-19T04:51:04Z"
+      "missing": [],
+      "sha256": "aff9b26d7ef60b40eb49c389c8027ec1105ca471cdfdd784fd093d97d871275c",
+      "checked_at": "2026-12-19T04:58:42Z"
     },
     "playing_now_global": {
-      "status": "gagal",
+      "status": "ok",
       "http": 200,
-      "missing": [
-        "Results for all devices and locations"
-      ],
-      "sha256": "21c28f311ed733ca3670980f89fb3f424dff4127d3007560e5c72572445097ac",
-      "checked_at": "2026-12-19T04:51:05Z"
+      "missing": [],
+      "sha256": "291bcefefe25882852b14eb4a6cc0584421760e4c5af55b9177b46b9e4302e24",
+      "checked_at": "2026-12-19T04:58:43Z"
     },
     "genre_sorts": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "da9e1e722bcc2cc4de13909c165545b8d69d4222d426311906407687da055359",
-      "checked_at": "2026-12-19T04:51:05Z"
+      "checked_at": "2026-12-19T04:58:43Z"
     },
     "genre_delay": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "da9e1e722bcc2cc4de13909c165545b8d69d4222d426311906407687da055359",
-      "checked_at": "2026-12-19T04:51:06Z"
+      "checked_at": "2026-12-19T04:58:44Z"
     },
     "devex_rate": {
-      "status": "gagal",
-      "http": 403,
-      "detail": "HTTP 403 untuk https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
-      "checked_at": "2026-12-19T04:51:06Z"
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
+      "checked_at": "2026-12-19T04:58:44Z"
     },
     "devex_threshold": {
-      "status": "gagal",
-      "http": 403,
-      "detail": "HTTP 403 untuk https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
-      "checked_at": "2026-12-19T04:51:07Z"
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
+      "checked_at": "2026-12-19T04:58:45Z"
     },
     "devex_us18": {
-      "status": "gagal",
-      "http": 403,
-      "detail": "HTTP 403 untuk https://en.help.roblox.com/hc/en-us/articles/13061189551124-Developer-Exchange-Help-and-Information-Page",
-      "checked_at": "2026-12-19T04:51:07Z"
+      "status": "ok",
+      "http": 200,
+      "missing": [],
+      "sha256": "dfe979d2171a6cb27a5b05a88e90a93916fc0b46c006df55a3494179a99819a6",
+      "checked_at": "2026-12-19T04:58:45Z"
     },
     "regional_pricing": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:51:08Z"
+      "checked_at": "2026-12-19T04:58:46Z"
     },
     "economic_location": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:51:08Z"
+      "checked_at": "2026-12-19T04:58:46Z"
     },
     "hardcoded_price": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "e28ed2cf7749c0f1440091d0938036fa17670b43f166996b5c600288b16f3119",
-      "checked_at": "2026-12-19T04:51:09Z"
+      "checked_at": "2026-12-19T04:58:47Z"
     },
     "actions_schedule": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "14b093700233e0169d4a86386d9b30f1f4e9e08d99064ee428c3ab4246ddffde",
-      "checked_at": "2026-12-19T04:51:09Z"
+      "checked_at": "2026-12-19T04:58:47Z"
     },
     "jisdor_fallback": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "598b61234a73b714d84ce082a3ee2ecb0bc545616fe060c6340d3cdd84c75a02",
-      "checked_at": "2026-12-19T04:51:12Z"
+      "sha256": "1096c54fb7c181386c9f830f446f8972981fa139ca31f53a8c81a6ca3b821c81",
+      "checked_at": "2026-12-19T04:58:50Z"
     },
     "q3_2026": {
       "status": "ok",
       "http": 200,
       "missing": [],
       "sha256": "66c98b88c847f24f0a3fa1a3c58965915a6dea65890715aa21d29550a7aba548",
-      "checked_at": "2026-12-19T04:51:14Z"
+      "checked_at": "2026-12-19T04:58:52Z"
     },
     "statroblox_rph": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "689d6b884180af026b2b4d50c7f133b14e42f60e585dc47065a561e877ab46cd",
-      "checked_at": "2026-12-19T04:51:15Z",
+      "sha256": "949421d2e2a9e55e05a72b7c782959d3fd7062dff76ca3046e5561ffa6045a69",
+      "checked_at": "2026-12-19T04:58:53Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "rolearn_genre_ccu": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "638779489b29c07b1d52351694272505dc79a5275f2881faa791a1f58cbbebbb",
-      "checked_at": "2026-12-19T04:51:15Z",
+      "sha256": "ccd739b9388b48cf3054e34b8619bc063301bfc526ea706317ee79c83d919e29",
+      "checked_at": "2026-12-19T04:58:53Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "rolearn_horror": {
       "status": "ok",
       "http": 200,
       "missing": [],
-      "sha256": "e1f13f661ee69407ecf8229fed44148ab71e1f794ffca1cf6f189e4afb47956d",
-      "checked_at": "2026-12-19T04:51:15Z",
+      "sha256": "fd3ab0c07dc57d4859b28bfd7791a8defe3fd4f0e8c28db63f649cfc89ec6d62",
+      "checked_at": "2026-12-19T04:58:53Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     },
     "dubit_sessions": {
@@ -161,7 +150,7 @@
       "http": 200,
       "missing": [],
       "sha256": "4eed6fbd52ef757eb136e729ba0e9ef2142ebf50d40fe4a956b8f20af74477f1",
-      "checked_at": "2026-12-19T04:51:16Z",
+      "checked_at": "2026-12-19T04:58:54Z",
       "note": "Hanya memeriksa link hidup. Angka estimasi tidak bisa diverifikasi."
     }
   }
