@@ -1,24 +1,24 @@
 {
-  "last_hourly": "2026-12-20T16",
+  "last_hourly": "2026-12-20T17",
   "first_hour": "2026-12-19T04",
-  "hours_saved": 33,
+  "hours_saved": 34,
   "fx": {
     "date": "2026-12-18",
     "idr_per_usd": 18423.0,
     "label_text": "18 Desember 2026",
     "url": "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/Default.aspx",
-    "fetched_at": "2026-12-19T17:08:01Z",
-    "sha256": "9f3e68c2b2af8c9b9114a26396c76043700035d01767abe1464096bd34924f80"
+    "fetched_at": "2026-12-20T17:08:07Z",
+    "sha256": "e8c8c64deb72dd5f3ddec3433f09bbed501f16b7d02fc6f90445b1ff35dc0bf1"
   },
-  "last_catalog": "2026-12-20",
-  "last_live": "2026-12-20T16:08:07Z",
+  "last_catalog": "2026-12-21",
+  "last_live": "2026-12-20T17:11:11Z",
   "schema": 1,
-  "last_run": "2026-12-20T16:05:00Z",
-  "repo_kb": 9429,
+  "last_run": "2026-12-20T17:05:03Z",
+  "repo_kb": 10331,
   "catalog_queue": [],
-  "catalog_targets": 227,
+  "catalog_targets": 226,
   "catalog_retries": {},
   "catalog_failed": [],
-  "catalog_day": "2026-12-20",
-  "catalog_checked_at": "2026-12-19T17:11:10Z"
+  "catalog_day": "2026-12-21",
+  "catalog_checked_at": "2026-12-20T17:11:09Z"
 }
